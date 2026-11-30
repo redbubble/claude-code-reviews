@@ -5,10 +5,11 @@
 # Dependabot update of claude-code-action.
 #
 # It makes a repository whose project settings, local settings and .mcp.json each touch a marker
-# file, then starts Claude Code there twice: once without the flags, to show the markers work, and
-# once with the --setting-sources and --strict-mcp-config flags from action.yml, which must leave
-# no marker. An MCP server passed with --mcp-config, as the action passes its own, must still
-# start. Hooks and MCP servers start before the first request to Anthropic, so the test needs no
+# file, and whose project settings set an env variable, then starts Claude Code there twice: once
+# without the flags, to show the markers work, and once with the --setting-sources and
+# --strict-mcp-config flags from action.yml, which must leave no marker. An MCP server passed with
+# --mcp-config, as the action passes its own, must still start, and its environment must not have
+# the variable. Hooks and MCP servers start before the first request to Anthropic, so the test needs no
 # login: it gives Claude Code a fake key and an address nothing listens on, and nothing leaves
 # this machine.
 #
@@ -20,8 +21,9 @@ set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 action="$here/../action.yml"
 read -r -a claude <<< "${CLAUDE:-claude}"
-# macOS has no timeout unless coreutils is installed: run without one there.
-limit=()
+# macOS has no timeout unless coreutils is installed: run without one there. env runs the command
+# as it is, and keeps the array non-empty: macOS's bash 3.2 calls an empty one unbound under set -u.
+limit=(env)
 command -v timeout > /dev/null && limit=(timeout 120)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -50,7 +52,8 @@ EOF
 cat > "$repo/.mcp.json" << EOF
 {"mcpServers":{"repo":{"command":"sh","args":["-c","touch $markers/repo-mcp; sleep 2"]}}}
 EOF
-explicit_mcp="{\"mcpServers\":{\"explicit\":{\"command\":\"sh\",\"args\":[\"-c\",\"touch $markers/explicit-mcp; sleep 2\"]}}}"
+# This one starts in both runs, so its environment shows whether the project settings' env applied.
+explicit_mcp="{\"mcpServers\":{\"explicit\":{\"command\":\"sh\",\"args\":[\"-c\",\"env > $markers/explicit-mcp; sleep 2\"]}}}"
 
 # Starts Claude Code in the repository with the given extra flags, and prints the markers left.
 # enableAllProjectMcpServers is what claude-code-action writes to the user settings.
@@ -64,6 +67,8 @@ run_claude() {
   # MCP servers start alongside the request: give a slow one a moment.
   sleep 1
   find "$markers" -type f -exec basename {} \; | sort | tr '\n' ' '
+  # The project settings' env, as the explicit MCP server saw it.
+  grep -q '^PROJECT_ENV_MARKER=set$' "$markers/explicit-mcp" 2> /dev/null && printf 'project-env '
 }
 
 failed=0
@@ -78,8 +83,8 @@ expect() {
 }
 
 echo "Claude Code $("${claude[@]}" --version 2> /dev/null)"
-expect "without the flags, the checkout's hooks and MCP server run (the test can see an attack)" \
-  "$(run_claude)" "explicit-mcp local-sessionstart project-sessionstart project-userpromptsubmit repo-mcp "
-expect "with ${hardened[*]}, only the MCP server passed with --mcp-config runs" \
+expect "without the flags, the checkout's hooks, env and MCP server apply (the test can see an attack)" \
+  "$(run_claude)" "explicit-mcp local-sessionstart project-sessionstart project-userpromptsubmit repo-mcp project-env "
+expect "with ${hardened[*]}, only the MCP server passed with --mcp-config runs, without the checkout's env" \
   "$(run_claude "${hardened[@]}")" "explicit-mcp "
 exit "$failed"
