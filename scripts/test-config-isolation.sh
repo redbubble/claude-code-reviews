@@ -67,7 +67,8 @@ run_claude() {
   # MCP servers start alongside the request: give a slow one a moment.
   sleep 1
   find "$markers" -type f -exec basename {} \; | sort | tr '\n' ' '
-  # The project settings' env, as the explicit MCP server saw it.
+  # The project settings' env, as the explicit MCP server saw it. No file means that server didn't
+  # start, which the marker list above already shows, so grep's error adds nothing.
   grep -q '^PROJECT_ENV_MARKER=set$' "$markers/explicit-mcp" 2> /dev/null && printf 'project-env '
 }
 
@@ -82,6 +83,7 @@ expect() {
   fi
 }
 
+# Only a label. A claude that can't run fails both checks below, which print its output.
 echo "Claude Code $("${claude[@]}" --version 2> /dev/null)"
 expect "without the flags, the checkout's hooks, env and MCP server apply (the test can see an attack)" \
   "$(run_claude)" "explicit-mcp local-sessionstart project-sessionstart project-userpromptsubmit repo-mcp project-env "
