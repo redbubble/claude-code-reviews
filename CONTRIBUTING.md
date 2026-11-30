@@ -14,6 +14,7 @@
 | `scripts/run-local.sh` | Runs a local review of the repository you're in. |
 | `scripts/review-in-docker.sh` | Runs inside the container: starts Claude on the review. |
 | `scripts/test-wrappers.sh` | Tests what `bin/gh`, `bin/gh-read`, `bin/gh-review-threads` and `scripts/git-in-docker.sh` refuse and allow, with a stub `gh`. |
+| `scripts/test-config-isolation.sh` | Tests that the review's Claude Code runs no hooks and starts no MCP servers from the checkout's `.claude/` or `.mcp.json`, with the flags in `action.yml`. Needs Claude Code, but no login or network. |
 | `scripts/git-in-docker.sh` | `git` inside the container: refuses `--output`, `--no-index` and paths outside the repository, so git can't write files or read others. |
 
 ## Changing the action
@@ -32,5 +33,8 @@
 - After changing `bin/gh`, `bin/gh-read`, `bin/gh-review-threads` or
   `scripts/git-in-docker.sh`, run `scripts/test-wrappers.sh`, and add a case for anything new
   they refuse.
+- After changing `claude_args` in `action.yml`, or before merging a claude-code-action update, run
+  `scripts/test-config-isolation.sh`, with the Claude Code version the action installs (the
+  script says how).
 - Changes to the rules go to redbubble/claude-code-reviews-rules, and so do decisions about
   either repository, as ADRs.

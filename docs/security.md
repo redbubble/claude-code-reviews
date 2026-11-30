@@ -43,6 +43,23 @@
   `mv` in the workspace) and git add, commit, rm and push tools. `action.yml` passes
   `--permission-mode default` after them, so the later flag wins, and denies those tools with
   `--disallowedTools`.
+- **Claude Code ignores the configuration in the pull request.** The review runs in a checkout of
+  the PR, so anyone who can open one controls its `.claude/settings.json`,
+  `.claude/settings.local.json` and `.mcp.json`. Claude Code would run their hooks as shell
+  commands (`SessionStart` ones before the model is asked anything), take their `env` (such as
+  `NODE_OPTIONS` or `PATH`), and start their MCP servers, which claude-code-action approves by
+  writing `enableAllProjectMcpServers` to the user settings. Any of these would run with the job's
+  secrets, and code running in the job can read them all from the runner's memory, whatever
+  Claude's tools allow. claude-code-action restores `.claude/` and `.mcp.json` from the PR's base
+  branch first, but the base can be any branch the author has pushed, and a base-branch hook can
+  call scripts the PR changes. So `action.yml` passes `--setting-sources user`, which loads only
+  the user settings the action writes, never project or local ones, and `--strict-mcp-config`,
+  which starts only the MCP servers the action passes with `--mcp-config` (its inline-comment and
+  progress servers), never the repository's. The rules still have Claude read `CLAUDE.md` as a
+  file. `scripts/test-config-isolation.sh` checks both flags against a repository whose hooks and
+  MCP server each leave a marker file, with no login or network: run it after changing
+  `claude_args`, and before merging a claude-code-action update, with the Claude Code version
+  that update installs.
 - **Claude can't read its environment, where the API key and tokens are.** `action.yml` denies
   `Read` under `/proc`, which also covers `Glob`, `Grep` and symlinks to it, and `gh` and `gh-read`
   refuse a `--jq` program that reads the environment. Keep it that way for any tool you add: a
