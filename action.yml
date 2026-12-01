@@ -254,7 +254,8 @@ runs:
         echo run=true >> "$GITHUB_OUTPUT"
 
     # The pull request. Keep checkout's persisted credentials: claude-code-action fetches the PR
-    # head over origin with them, before it replaces them with its own. Claude can't read either:
+    # head over origin with them, before it sets up its own. They stay active for the whole job
+    # (claude-code-action doesn't clear checkout's includeIf file), but Claude can't read either:
     # see the Read denies in the review step.
     - if: steps.scope.outputs.run == 'true'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

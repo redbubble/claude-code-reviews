@@ -94,13 +94,16 @@
   inline-comment tool posts any text. The GitHub tokens in the job expire when it ends, so a leak
   of one lasts for the rest of the job at most. That's why `contents: write` is opt-in.
 - **Claude can't read the tokens on disk either.** The pull request's checkout keeps its
-  credentials: claude-code-action fetches the PR head with them before it sets up its own. It
-  then removes checkout's auth header and puts `github_token` in `origin`'s URL in `.git/config`
-  (`src/github/operations/git-config.ts`), so `action.yml` denies `Read` in the checkout's
-  `.git/`. It also denies `Read` in the runner's temp directory, which holds checkout's
-  credentials file, claude-code-action's token files and the files earlier steps wrote their
-  outputs to, such as the Atlassian token. Before merging a claude-code-action update, check
-  where it puts credentials, and deny `Read` there.
+  credentials: claude-code-action fetches the PR head with them before it sets up its own. Those
+  credentials stay active for the whole job. checkout v7 keeps its auth header in a file in the
+  runner's temp directory, added with `includeIf` in `.git/config`, and claude-code-action only
+  clears files added with `include.path`. claude-code-action then also adds `github_token` to
+  `origin`'s URL in `.git/config` (`src/github/operations/git-config.ts`). So `action.yml`
+  denies `Read` in the checkout's `.git/` and in the runner's temp directory. That directory also
+  holds claude-code-action's token files and the files earlier steps wrote their outputs to, such
+  as the Atlassian token. None of Claude's git commands reach the network, so it can't use the
+  credentials through git either. Before merging a claude-code-action or checkout update, check
+  where they put credentials, and deny `Read` there.
 - **git ignores directories in the pull request that look like a git directory.** Every directory
   in the checkout is the pull request's, and git takes one holding `HEAD`, `objects/`, `refs/` and
   a `config` as the repository when it runs there. That `config` can name commands git runs, such
