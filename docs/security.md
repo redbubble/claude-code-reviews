@@ -99,7 +99,8 @@
 Claude's permission checker rejects any command that expands a variable, so Claude can't run
 `GH_TOKEN=$TP_READ_TOKEN gh api ...`, and the action resets `GH_TOKEN` to the run's
 `GITHUB_TOKEN` before starting Claude. `gh-read` takes a `gh api` path and picks the read-only
-token itself from the organisation in it (`repos/redbubble/...` or `repos/teepublic/...`), so no
+token itself from the organisation in it (`repos/redbubble/...` or `repos/teepublic/...`, in any
+case), so no
 command Claude runs contains a token or a variable. It only sends GET requests and allows only
 the flags a read needs (`-H`, `--jq`, `--template`, `--cache`, `-i`, `--paginate`, `--slurp`,
 `--silent`, `-X GET`), because local reviews give it your own token. `-H` only sets an `Accept`
