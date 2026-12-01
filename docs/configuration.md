@@ -46,9 +46,11 @@ at `master` whatever commit of it you use.
 
 A repository whose review job already has `id-token: write`, for example from workflow-level
 `permissions:` for a deploy, switches to
-[workload identity federation](#workload-identity-federation) when it moves to a commit that has
-it, and its `anthropic-api-key` is ignored from then on. If the token exchange is refused, the
-review fails rather than falling back to the key.
+[workload identity federation](#workload-identity-federation) on its first run with an action
+commit that has it, and its `anthropic-api-key` is ignored from then on. That's as soon as it
+reaches `master` for a repository on `master` or a caller of the reusable workflow, and when it
+moves its pin for a pinned one. If the token exchange is refused, the review fails rather than
+falling back to the key.
 
 ## Pinning the rules
 
