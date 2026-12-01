@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/redbubble/claude-code-reviews/schemas/findings.v1.schema.json",
+  "title": "Claude code review findings, version 1",
+  "description": "The new findings one Claude Code review run posted on a pull request. Uploaded as the claude-review-findings workflow artifact. repo, pr, head_sha, base_sha, review_run_id and the head_sha of each finding come from the GitHub context, never from the model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "repo", "pr", "head_sha", "base_sha", "review_run_id", "summary", "findings"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "repo": {
+      "description": "The repository, as owner/name.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "pr": {
+      "description": "The pull request number.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "head_sha": {
+      "description": "The head commit of the pull request that the run reviewed: the new side of the diff.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "base_sha": {
+      "description": "The merge base of the pull request's base branch and head_sha: the old side of the diff.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "review_run_id": {
+      "description": "The GitHub Actions run ID of the review.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "summary": {
+      "description": "One or two plain sentences: the verdict and what decides it.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "findings": {
+      "description": "Every new finding posted this run, inline or in the summary, that names a file in this repository. Empty for a review with none.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "head_sha",
+          "label",
+          "category",
+          "location",
+          "file",
+          "side",
+          "lines",
+          "title",
+          "rationale",
+          "suggested_fix",
+          "fixable",
+          "confidence"
+        ],
+        "properties": {
+          "id": {
+            "description": "F1, F2 and so on, unique within this review. Matches the id in the marker of the finding.",
+            "type": "string",
+            "pattern": "^F[1-9][0-9]{0,3}$"
+          },
+          "head_sha": {
+            "description": "The commit the finding was made on: always the record's head_sha.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "label": {
+            "description": "The label the finding is posted with: important is Important, pre_existing is Pre-existing, nit is Nit and convention is Articore convention.",
+            "enum": ["important", "pre_existing", "nit", "convention"]
+          },
+          "category": {
+            "enum": [
+              "security",
+              "bug",
+              "performance",
+              "reliability",
+              "maintainability",
+              "style",
+              "docs",
+              "tests"
+            ]
+          },
+          "location": {
+            "description": "Where it is posted: inline is an inline comment on the lines named; summary is in the summary comment of the review.",
+            "enum": ["inline", "summary"]
+          },
+          "file": {
+            "description": "Path of the file, relative to the repository root: no leading slash, no .. segment, no backslash.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\\\x00-\\x1f]+$"
+          },
+          "side": {
+            "description": "Which version of the file lines counts in: new is head_sha, old is base_sha, for a finding on removed lines or a deleted file.",
+            "enum": ["new", "old"]
+          },
+          "lines": {
+            "description": "The first and last line of the finding, in the version of the file that side names. null for a finding about the whole file, which is always in the summary.",
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 1 },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            ]
+          },
+          "title": {
+            "description": "One line naming the problem.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "rationale": {
+            "description": "Why it is a problem: who is affected, what happens, and when.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "suggested_fix": {
+            "description": "What to change. Empty when there is no concrete fix.",
+            "type": "string",
+            "maxLength": 8000
+          },
+          "fixable": {
+            "description": "true only when the fix is local to the lines named, mechanical and low-risk.",
+            "type": "boolean"
+          },
+          "confidence": {
+            "enum": ["high", "medium", "low"]
+          }
+        }
+      }
+    }
+  }
+}

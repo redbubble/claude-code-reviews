@@ -1,0 +1,5 @@
+[
+  {"type": "system", "subtype": "init", "model": "claude-opus-5-5"},
+  {"type": "assistant", "message": {"content": [{"type": "text", "text": "Review posted."}]}},
+  {"type": "result", "subtype": "error_max_structured_output_retries", "is_error": true, "num_turns": 31, "total_cost_usd": 1.92}
+]

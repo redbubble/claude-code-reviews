@@ -1,0 +1,8 @@
+{
+  "name": "findings-ajv-check",
+  "private": true,
+  "description": "Compiles the part of the findings schema the model fills with Ajv in strict mode, as the Claude Code CLI checks --json-schema. Used by .github/workflows/findings-schema.yml.",
+  "dependencies": {
+    "ajv": "8.20.0"
+  }
+}

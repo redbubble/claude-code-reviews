@@ -1,5 +1,7 @@
-# Proposes updates to the actions action.yml pins by commit SHA, as pull requests a code owner
-# reviews. See the comment at the top of action.yml for what to check.
+# Proposes updates to the actions action.yml pins by commit SHA, to the findings validator's
+# Python packages (scripts/findings-requirements.txt, pinned by hash), and to the Ajv the Findings
+# schema workflow checks the model's schema with (scripts/findings-ajv/package-lock.json), as pull
+# requests a code owner reviews. See the comment at the top of action.yml for what to check.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,4 +10,18 @@ updates:
       interval: weekly
     groups:
       actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: weekly
+    groups:
+      findings-validator:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /scripts/findings-ajv
+    schedule:
+      interval: weekly
+    groups:
+      findings-ajv:
         patterns: ["*"]

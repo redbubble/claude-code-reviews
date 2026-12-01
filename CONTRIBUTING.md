@@ -15,6 +15,16 @@
 | `scripts/review-in-docker.sh` | Runs inside the container: starts Claude on the review. |
 | `scripts/test-wrappers.sh` | Tests what `bin/gh`, `bin/gh-read`, `bin/gh-review-threads` and `scripts/git-in-docker.sh` refuse and allow, with a stub `gh`. |
 | `scripts/test-config-isolation.sh` | Tests that the review's Claude Code runs no hooks and starts no MCP servers from the checkout's `.claude/` or `.mcp.json`, with the flags in `action.yml`. Needs Claude Code, but no login or network. |
+| `schemas/findings.v1.schema.json`, `schemas/examples/` | The findings record's contract, with valid and invalid examples (see [Findings record](README.md#findings-record)). |
+| `scripts/findings-model-schema.jq` | Cuts the schema down to the part the model fills, for `--json-schema`. |
+| `scripts/findings-context-fields.jq`, `scripts/findings-assemble.jq` | Refuse a record in which the model set the GitHub context's fields, and add them. |
+| `scripts/findings-markers.jq` | Replaces the finding placeholders in inline comments with the full markers, from the validated record. |
+| `scripts/findings-reconcile.jq` | Checks the record against the placeholders in the inline comments: missing and extra ones. |
+| `scripts/findings-summary-markers.jq` | Adds the markers of the findings in the summary to the end of the summary comment. |
+| `scripts/findings-review-result.jq`, `scripts/findings-review-header.jq` | Tell a review that only lacks its findings record from one that failed, and correct the summary's header for it. They depend on claude-code-action's result strings and wording. |
+| `scripts/findings-ajv/` | Compiles the model's schema with Ajv in strict mode, as the Claude Code CLI does, on an Ajv pinned by its lockfile. Run by the Findings schema workflow. |
+| `scripts/test-findings.sh`, `scripts/findings-fixtures/` | Tests the `findings-*.jq` scripts, with only `jq`. Run by the Findings schema workflow. |
+| `scripts/validate-findings.py`, `scripts/findings-requirements.txt` | Validates a findings record, on pinned versions. Used by the action and by `.github/workflows/findings-schema.yml`. |
 | `scripts/git-in-docker.sh` | `git` inside the container: refuses `--output`, `--no-index` and paths outside the repository, so git can't write files or read others. |
 
 ## Changing the action
@@ -36,5 +46,14 @@
 - After changing `claude_args` in `action.yml`, or before merging a claude-code-action update, run
   `scripts/test-config-isolation.sh`, with the Claude Code version the action installs (the
   script says how).
+- The findings record is a contract other services read. A change that breaks a reader of
+  version 1 (a field removed or renamed, a narrower type, a new enum value) needs a new
+  `findings.v2.schema.json` and `schema_version`. Keep the schema to keywords that both draft
+  2020-12 and the Claude Code CLI's Ajv (draft-07, strict) accept, which the Findings schema
+  workflow checks. Add an example for anything new it accepts or refuses. After changing a
+  `scripts/findings-*.jq` script, run `scripts/test-findings.sh`, and add a case for anything
+  new. Before merging a claude-code-action update, check that its result strings and its error
+  header still match `findings-review-result.jq` and `findings-review-header.jq`: the tests'
+  fixtures are written to the version pinned now, so they can't tell.
 - Changes to the rules go to redbubble/claude-code-reviews-rules, and so do decisions about
   either repository, as ADRs.
