@@ -114,8 +114,8 @@ runs:
     # the event's head commit, so the PR's head must still be that commit: otherwise a re-run of an
     # old run would pass that commit on what the PR holds now, with a skip or a review of other
     # code, and any PR with that head would inherit the pass. The job fails instead: the newer head
-    # is reviewed by the run its push starts, or by adding the review label again where pushes
-    # don't start one. The author is read with them,
+    # is reviewed by the run its push starts, or, where pushes don't start one, by removing the
+    # review label and adding it again. The author is read with them,
     # for the metrics' author_type and bot tags. A decision-record skip also says why in one PR
     # comment, updated rather than repeated; a draft doesn't, as it's reviewed once it's ready, and
     # nor does a Dependabot PR, as the skip is the repository's choice. A public repository fails the
@@ -162,7 +162,7 @@ runs:
           read -r draft changed_files commit_count base_ref author_type author head_sha <<<"$pr_state"
           [ "$head_sha" = "$HEAD_SHA" ] && break
           if [ "$attempt" = 4 ]; then
-            echo "::error::Pull request #$PR has moved on from $HEAD_SHA to $head_sha since this run started, so this run can't pass $HEAD_SHA on what the pull request holds now. $head_sha is reviewed by the run its push starts, or by adding the review label again"
+            echo "::error::Pull request #$PR has moved on from $HEAD_SHA to $head_sha since this run started, so this run can't pass $HEAD_SHA on what the pull request holds now. $head_sha is reviewed by the run its push starts, or by removing the review label and adding it again"
             exit 1
           fi
           sleep 5
