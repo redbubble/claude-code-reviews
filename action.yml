@@ -170,9 +170,9 @@ runs:
           fi
           sleep 5
         done
-        # The head as it is now, for the findings record and markers: a re-run replays the event,
-        # whose head may be older than the commit the review comments land on. A login can't
-        # hold a space, so it's safe as the last field.
+        # The head, for the findings record and markers: read from GitHub, and by now the same as
+        # the event's, as the loop above fails the job otherwise. A login can't hold a space, so
+        # it's safe as the second to last field.
         [[ $head_sha =~ ^[0-9a-f]{40}$ ]] && echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
         # For the metrics: bot or human, and which bot, without the [bot] suffix. A human's login
         # isn't sent: it would put a name on the cost, and add a tag value per person.
