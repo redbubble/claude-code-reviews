@@ -74,14 +74,17 @@ for var in "${env_vars[@]}"; do
   [[ $var == GIT_CONFIG_* ]] && config_vars+=("$var")
 done
 expect "with only the GIT_CONFIG_* settings, it doesn't" "$(run_git "${config_vars[@]}")" "didn't run"
-# The value of the GIT_CONFIG_* setting named $1, or nothing.
+# The value of the GIT_CONFIG_* setting named $1, or nothing. Git only reads the settings with an
+# index below GIT_CONFIG_COUNT, so one at or above it counts as missing.
+config_count=$(printf '%s\n' "${config_vars[@]}" | sed -n 's/^GIT_CONFIG_COUNT=//p')
 config_value() {
   local var index
   for var in "${config_vars[@]}"; do
     if [ "${var#GIT_CONFIG_KEY_*=}" = "$1" ]; then
       index=${var%%=*}
       index=${index#GIT_CONFIG_KEY_}
-      printf '%s\n' "${config_vars[@]}" | sed -n "s/^GIT_CONFIG_VALUE_$index=//p"
+      [[ $index =~ ^[0-9]+$ && $config_count =~ ^[0-9]+$ ]] && [ "$index" -lt "$config_count" ] &&
+        printf '%s\n' "${config_vars[@]}" | sed -n "s/^GIT_CONFIG_VALUE_$index=//p"
       return
     fi
   done
