@@ -3,8 +3,9 @@
 Usage: python3 -I validate-findings.py SCHEMA FILE
 
 Exits 0 when FILE is valid, 1 with the reasons on stdout when it isn't. Beyond the schema, it
-checks what JSON Schema can't say: that finding IDs are unique, and that each finding's lines
-are in order. Needs the packages in findings-requirements.txt.
+checks what JSON Schema can't say: that finding IDs are unique, that each finding's lines are
+in order, that an inline finding names its lines, and that each finding's head_sha is the
+record's. Needs the packages in findings-requirements.txt.
 """
 
 import json
@@ -21,6 +22,7 @@ def problems(schema, data):
     findings = data.get("findings") if isinstance(data, dict) else None
     if not isinstance(findings, list):
         return
+    head_sha = data.get("head_sha")
     seen = set()
     for i, finding in enumerate(findings):
         if not isinstance(finding, dict):
@@ -34,6 +36,11 @@ def problems(schema, data):
         if (isinstance(lines, list) and len(lines) == 2
                 and all(isinstance(n, int) for n in lines) and lines[0] > lines[1]):
             yield f"findings/{i}/lines: starts at {lines[0]}, after it ends at {lines[1]}"
+        if finding.get("location") == "inline" and "lines" in finding and lines is None:
+            yield f"findings/{i}/lines: an inline finding names its lines"
+        if (isinstance(head_sha, str) and isinstance(finding.get("head_sha"), str)
+                and finding["head_sha"] != head_sha):
+            yield f"findings/{i}/head_sha: isn't the record's head_sha"
 
 
 def main():

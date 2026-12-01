@@ -228,6 +228,14 @@ runs:
           fi
         fi
 
+        # The old side of the diff, for the findings record: the merge base of the base branch and
+        # the head, as GitHub diffs a pull request. If it can't be read, the record is invalid
+        # rather than the review failing.
+        if [ -n "$head_sha" ]; then
+          base_sha=$(gh api "repos/$GITHUB_REPOSITORY/compare/$base_ref...$head_sha" --jq .merge_base_commit.sha) || base_sha=
+          [[ $base_sha =~ ^[0-9a-f]{40}$ ]] && echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+        fi
+
         echo run=true >> "$GITHUB_OUTPUT"
 
     - if: steps.scope.outputs.run == 'true'
@@ -434,9 +442,9 @@ runs:
 
           - The record holds every new finding you post this run, inline or under "Additional
             findings", and nothing else: not earlier runs' findings, not those the findings
-            limit leaves out, and not findings that don't name a file and line in this repository
-            (one about another repository's file, or about something missing, such as a
-            CODEOWNERS file). Number them F1, F2 and so on, in the order you post them.
+            limit leaves out, and not findings that don't name a file in this repository (one
+            about another repository's file, or about something missing, such as a CODEOWNERS
+            file). Number them F1, F2 and so on, in the order you post them.
           - Classify each one:
             - label, the one you post it with: 🔴 Important is `important`; 🟣 Pre-existing is
               `pre_existing`; 🟡 Nit is `nit`; 🟡 Articore convention is `convention`.
@@ -446,6 +454,17 @@ runs:
             - `fixable` is true only when the fix stays within the lines named, is mechanical,
               and is low-risk: no design choice, no behaviour change beyond the fix, no other file.
             - `confidence`: how sure you are that it is a real problem.
+          - Say where each one is:
+            - `location`: `inline` for an inline comment, `summary` for one under "Additional
+              findings".
+            - `file`: its path from the repository root.
+            - `side`: `new` for lines in the pull request's version of the file, `old` for
+              removed lines, or a deleted file, in the version before it. Post an inline
+              comment on removed lines with side LEFT.
+            - `lines`: the first and last line the finding is about, counted in that side's
+              version, as `[start, end]`; `[n, n]` for one line. `null` only for a finding
+              about the whole file rather than some of its lines, which is always in the
+              summary.
           - End each inline comment for a finding with this line, after a blank line, as the
             comment's last line, after everything else, suggestion blocks included, with the
             finding's ID:
@@ -455,7 +474,8 @@ runs:
             finding. A finding under "Additional findings" has no inline comment, so no marker.
           - Once the review is posted, return the record as your structured output: `summary`
             is the verdict line in plain words, and `findings` has one entry per finding, with the
-            same ID as its marker line. With no new findings, `findings` is empty. The repository, PR number, head SHA and run ID are added after you finish.
+            same ID as its marker line. With no new findings, `findings` is empty. The
+            repository, PR number, commits and run ID are added after you finish.
         claude_args: |
           --model ${{ inputs.model }}
           --setting-sources user
@@ -466,8 +486,8 @@ runs:
           ${{ steps.findings-schema.outputs.schema != '' && format('--json-schema ''{0}''', steps.findings-schema.outputs.schema) || '' }}
 
     # The findings record, from the review's structured output, with schema_version, repo, pr,
-    # head_sha and review_run_id set here from the GitHub context: the model never sets them. A
-    # record that sets any of them is invalid. Then validated against
+    # head_sha, base_sha, review_run_id and each finding's head_sha set here from the GitHub
+    # context: the model never sets them. A record that sets any of them is invalid. Then validated against
     # schemas/findings.v1.schema.json with jsonschema, pinned in scripts/findings-requirements.txt,
     # in a virtual environment outside the checkout, with python -I so nothing in the checkout is
     # imported. findings_valid=true when it matches; otherwise false, with the reason in the job
@@ -484,6 +504,7 @@ runs:
         HAS_SCHEMA: ${{ steps.findings-schema.outputs.schema != '' }}
         PR: ${{ github.event.pull_request.number }}
         HEAD_SHA: ${{ steps.scope.outputs.head_sha }}
+        BASE_SHA: ${{ steps.scope.outputs.base_sha }}
       run: |
         dir=$RUNNER_TEMP/claude-review-findings
         rm -rf "$dir"
@@ -498,11 +519,16 @@ runs:
           reason="The review returned no findings record (review step: $REVIEW_OUTCOME)."
         elif ! jq -e 'type == "object"' "$file" > /dev/null 2>&1; then
           reason="The review's findings record isn't a JSON object."
-        elif jq -e 'has("schema_version") or has("repo") or has("pr") or has("head_sha") or has("review_run_id")' "$file" > /dev/null; then
+        elif jq -e 'has("schema_version") or has("repo") or has("pr") or has("head_sha") or has("base_sha")
+            or has("review_run_id") or any(.findings[]?; type == "object" and has("head_sha"))' "$file" > /dev/null 2>&1; then
           reason="The review's findings record sets fields that only the GitHub context sets."
         else
-          jq --arg repo "$GITHUB_REPOSITORY" --argjson pr "$PR" --arg sha "$HEAD_SHA" --argjson run "$GITHUB_RUN_ID" \
-            '{schema_version: 1, repo: $repo, pr: $pr, head_sha: $sha, review_run_id: $run} + .' "$file" > "$dir/assembled.json"
+          # Each finding's head_sha goes first, so the record reads the same in every finding.
+          jq --arg repo "$GITHUB_REPOSITORY" --argjson pr "$PR" --arg sha "$HEAD_SHA" --arg base "$BASE_SHA" \
+            --argjson run "$GITHUB_RUN_ID" \
+            '{schema_version: 1, repo: $repo, pr: $pr, head_sha: $sha, base_sha: $base, review_run_id: $run} + .
+              | if (.findings | type) == "array" then .findings |= map(if type == "object" then {id, head_sha: $sha} + . else . end) else . end' \
+            "$file" > "$dir/assembled.json"
           mv "$dir/assembled.json" "$file"
           venv=$RUNNER_TEMP/findings-venv
           if ! (cd "$RUNNER_TEMP" && python3 -m venv "$venv" && "$venv/bin/pip" install --quiet --isolated \
@@ -554,11 +580,16 @@ runs:
     # This replaces each one in this run's comments with the full marker, the finding's label
     # and category taken from the validated record, and the head SHA from the GitHub context:
     # <!-- claude-finding id=F1 label=nit cat=bug sha=<head_sha> -->. Only the review's own
-    # comments (github-actions[bot] or claude[bot]) updated since the job started, so not earlier
-    # runs' or anyone else's. A placeholder with an ID that isn't in the record stays as it is.
-    # With no valid record there's nothing to take them from, so they all stay. Never fails the
-    # job.
-    - if: always() && steps.findings.outputs.findings_valid == 'true'
+    # comments (github-actions[bot] or claude[bot]) created since the job started, so not earlier
+    # runs' or anyone else's, even if they were edited since. A placeholder with an ID that isn't
+    # in the record stays as it is. With no valid record there's nothing to take them from, so
+    # they all stay.
+    #
+    # It also checks the record against the placeholders: an inline finding with no placeholder
+    # is missing, and a placeholder with no inline finding in the record is extra. Either warns,
+    # and goes to the metrics as markers_missing and markers_extra. Never fails the job.
+    - id: markers
+      if: always() && steps.findings.outputs.findings_valid == 'true'
       continue-on-error: true
       shell: bash
       env:
@@ -569,14 +600,24 @@ runs:
       run: |
         record=$RUNNER_TEMP/claude-review-findings/findings.json
         since=$(date -u -d "@$JOB_START" +%Y-%m-%dT%H:%M:%SZ)
+        # since= only narrows the list to comments updated since then; created_at decides.
         comments=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/comments?per_page=100&since=$since" --paginate --slurp \
           | jq -c --arg since "$since" 'add // []
               | map(select(.user.login == "github-actions[bot]" or .user.login == "claude[bot]")
-                | select(.updated_at >= $since)
-                | select(.body | contains("[//]: # (claude-finding F")) | {id, body}) | .[]') || {
-          echo "::warning::Couldn't read the pull request's review comments, so their markers weren't added"
+                | select(.created_at >= $since)
+                | select(.body | contains("[//]: # (claude-finding F")) | {id, body})') || {
+          echo "::warning::Couldn't read the pull request's review comments, so their markers weren't added or checked"
           exit 0
         }
+        check=$(jq -c 'map(.body)' <<< "$comments" \
+          | jq -c --slurpfile rec "$record" -f "$GITHUB_ACTION_PATH/scripts/findings-reconcile.jq")
+        missing=$(jq -r '.missing | join(" ")' <<< "$check")
+        extra=$(jq -r '.extra | join(" ")' <<< "$check")
+        echo "markers_missing=$(jq '.missing | length' <<< "$check")" >> "$GITHUB_OUTPUT"
+        echo "markers_extra=$(jq '.extra | length' <<< "$check")" >> "$GITHUB_OUTPUT"
+        [ -z "$missing" ] || echo "::warning::The findings record has inline findings with no inline comment placeholder: $missing"
+        [ -z "$extra" ] || echo "::warning::Inline comments have placeholders with no inline finding in the findings record: $extra"
+
         added=0
         failed=0
         while IFS= read -r comment; do
@@ -590,15 +631,15 @@ runs:
           else
             failed=$((failed + 1))
           fi
-        done <<< "$comments"
+        done < <(jq -c '.[]' <<< "$comments")
         echo "::notice::Added finding markers to $added inline comments"
         [ "$failed" = 0 ] || echo "::warning::Couldn't add the finding markers to $failed inline comments"
 
     # Fail the job if the review failed: the review step carries on after a failure (see above),
     # so this does what the failure did before. Except when Claude finished the review and only
-    # the findings record is missing: a result of error_max_structured_output_retries, or of
-    # success with no structured output. That's reported by the steps above, and record_missing
-    # tells the steps below that the review itself succeeded.
+    # the findings record is missing (scripts/findings-review-result.jq says when). That's
+    # reported by the steps above, and record_missing tells the steps below that the review
+    # itself succeeded.
     - id: review-result
       if: always() && steps.review.outcome == 'failure'
       shell: bash
@@ -606,27 +647,33 @@ runs:
         EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
         STRUCTURED_OUTPUT: ${{ steps.review.outputs.structured_output }}
       run: |
-        result=$(jq -r '[.[] | select(.type == "result")] | last | select(. != null)
-          | "\(.subtype) \(.is_error)"' "$EXECUTION_FILE" 2> /dev/null) || result=
-        if [[ $result == 'error_max_structured_output_retries '* ]] \
-          || { [ "$result" = 'success false' ] && [ -z "$STRUCTURED_OUTPUT" ]; }; then
+        result=$(jq -r --arg out "$STRUCTURED_OUTPUT" -f "$GITHUB_ACTION_PATH/scripts/findings-review-result.jq" \
+          "$EXECUTION_FILE" 2> /dev/null) || result=failed
+        if [ "$result" = record_missing ]; then
           echo "::warning::The review finished, but without a findings record"
           echo record_missing=true >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        echo "::error::The review failed${result:+ (result: $result)}"
+        echo "::error::The review ${result:-failed}"
         exit 1
 
-    # When only the record is missing, claude-code-action has headed this run's review comment
-    # "Claude encountered an error", as it fails the step. The review finished, so say that
-    # instead, keeping the time and the rest of the comment. The comment is found as the cost
-    # step finds it. Never fails the job.
-    - if: always() && steps.review-result.outputs.record_missing == 'true'
+    # This run's review comment, the summary, gets two corrections. When only the record is
+    # missing, claude-code-action has headed it "Claude encountered an error", as it fails the
+    # step: scripts/findings-review-header.jq says the review finished instead. And when the
+    # record is valid, each finding in the summary gets its marker at the end of the comment, as
+    # inline findings have theirs (scripts/findings-summary-markers.jq). The comment is found as
+    # the cost step finds it. Never fails the job.
+    - if: >-
+        always() && (steps.review-result.outputs.record_missing == 'true'
+        || steps.findings.outputs.findings_valid == 'true')
       continue-on-error: true
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         PR: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ steps.scope.outputs.head_sha }}
+        RECORD_MISSING: ${{ steps.review-result.outputs.record_missing }}
+        RECORD_VALID: ${{ steps.findings.outputs.findings_valid }}
       run: |
         run_link="($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
         found=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate --slurp \
@@ -635,14 +682,22 @@ runs:
                 | select(.body | contains($link)))
               | last | select(. != null) | {id, body}') || found=
         if [ -z "$found" ]; then
-          echo "::notice::No review comment from this run to correct the header of"
+          echo "::notice::No review comment from this run to correct"
           exit 0
         fi
-        jq -r '.body | sub("^\\*\\*Claude encountered an error after (?<t>[^*]+)\\*\\*"; "**Claude finished the review in \(.t)**")
-          | sub("^\\*\\*Claude encountered an error\\*\\*"; "**Claude finished the review**")' <<< "$found" > "$RUNNER_TEMP/review-comment.md"
+        jq -r .body <<< "$found" > "$RUNNER_TEMP/review-comment.md"
+        if [ "$RECORD_MISSING" = true ]; then
+          jq -r -f "$GITHUB_ACTION_PATH/scripts/findings-review-header.jq" <<< "$found" > "$RUNNER_TEMP/review-comment.md"
+        fi
+        if [ "$RECORD_VALID" = true ]; then
+          jq -Rs --argjson id "$(jq .id <<< "$found")" '{id: $id, body: rtrimstr("\n")}' "$RUNNER_TEMP/review-comment.md" \
+            | jq -r --slurpfile rec "$RUNNER_TEMP/claude-review-findings/findings.json" --arg sha "$HEAD_SHA" \
+              -f "$GITHUB_ACTION_PATH/scripts/findings-summary-markers.jq" > "$RUNNER_TEMP/review-comment-marked.md"
+          mv "$RUNNER_TEMP/review-comment-marked.md" "$RUNNER_TEMP/review-comment.md"
+        fi
         [ "$(cat "$RUNNER_TEMP/review-comment.md")" = "$(jq -r .body <<< "$found")" ] && exit 0
         gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -r .id <<< "$found")" -F body=@"$RUNNER_TEMP/review-comment.md" > /dev/null \
-          || echo "::warning::Couldn't correct the review comment's header"
+          || echo "::warning::Couldn't correct the review comment"
 
     # What the review cost, for the people who run it. The review can't know its own cost while it
     # writes, so this runs after it: it reads the result record of the run's execution file and adds
@@ -713,6 +768,8 @@ runs:
         BOT: ${{ steps.scope.outputs.bot }}
         REVIEW_OUTCOME: ${{ steps.review.outcome }}
         RECORD_MISSING: ${{ steps.review-result.outputs.record_missing }}
+        MARKERS_MISSING: ${{ steps.markers.outputs.markers_missing }}
+        MARKERS_EXTRA: ${{ steps.markers.outputs.markers_extra }}
         EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
         EVENT_ACTION: ${{ github.event.action }}
         MODEL: ${{ inputs.model }}
@@ -761,15 +818,24 @@ runs:
           '["repo:\($repo)", "outcome:\($outcome)", "trigger:\($trigger)", "model:\($model)"]
             + if $author_type == "" then [] else ["author_type:\($author_type)"] end
             + if $bot == "" then [] else ["bot:\($bot)"] end')
+        # The findings record checked against the inline comments' placeholders: only when the
+        # check ran, so a run without it sends no zero.
+        markers=null
+        if [[ $MARKERS_MISSING =~ ^[0-9]+$ ]] && [[ $MARKERS_EXTRA =~ ^[0-9]+$ ]]; then
+          markers="{\"missing\": $MARKERS_MISSING, \"extra\": $MARKERS_EXTRA}"
+        fi
         args=(--arg p github.actions.claude_review --argjson ts "$now" --argjson total "$total" --argjson billed "$billed"
-          --argjson tags "$tags" --argjson stats "${stats:-null}")
-        # Counts: the run, its billed minutes, and its tokens by type. Summed across runs.
+          --argjson tags "$tags" --argjson stats "${stats:-null}" --argjson markers "$markers")
+        # Counts: the run, its billed minutes, its tokens by type, and the findings whose marker is
+        # missing or extra. Summed across runs.
         series=$(jq -nc "${args[@]}" '
           def count($name; $v; $t): {metric: "\($p).\($name)", type: 1, points: [{timestamp: $ts, value: $v}], tags: $t};
           {series: ([count("runs"; 1; $tags), count("billed_minutes"; $billed; $tags)] + if $stats == null then [] else
             [["input", $stats.usage.input_tokens], ["output", $stats.usage.output_tokens],
              ["cache_write", $stats.usage.cache_creation_input_tokens], ["cache_read", $stats.usage.cache_read_input_tokens]]
-            | map(select(.[1] | type == "number") | count("tokens"; .[1]; $tags + ["token_type:\(.[0])"])) end)}')
+            | map(select(.[1] | type == "number") | count("tokens"; .[1]; $tags + ["token_type:\(.[0])"])) end
+            + if $markers == null then [] else
+            [count("findings.markers_missing"; $markers.missing; $tags), count("findings.markers_extra"; $markers.extra; $tags)] end)}')
         # Distributions: per-run values, for sum, count, average and max. Times in seconds.
         dists=$(jq -nc "${args[@]}" '
           def dist($name; $v): {metric: "\($p).\($name)", points: [[$ts, [$v]]], tags: $tags};

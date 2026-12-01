@@ -1,7 +1,8 @@
 # Checks the findings record's contract: every example in schemas/examples/ is valid or invalid
-# as its name says, with the validator and versions the review uses, and the part of the schema
-# the model fills is one the Claude Code CLI accepts for --json-schema (Ajv's default draft, strict
-# mode) and can go into claude_args in single quotes.
+# as its name says, with the validator and versions the review uses; the jq scripts the action
+# runs on the record and the review's comments do what scripts/test-findings.sh says; and the part
+# of the schema the model fills is one the Claude Code CLI accepts for --json-schema (Ajv's
+# default draft, strict mode) and can go into claude_args in single quotes.
 
 name: Findings schema
 
@@ -11,6 +12,8 @@ on:
       - schemas/**
       - scripts/findings-*
       - scripts/validate-findings.py
+      - scripts/test-findings.sh
+      - scripts/findings-fixtures/**
       - .github/workflows/findings-schema.yml
   push:
     branches: [master]
@@ -18,6 +21,8 @@ on:
       - schemas/**
       - scripts/findings-*
       - scripts/validate-findings.py
+      - scripts/test-findings.sh
+      - scripts/findings-fixtures/**
       - .github/workflows/findings-schema.yml
 
 permissions:
@@ -59,16 +64,8 @@ jobs:
           done
           exit "$failed"
 
-      - name: Check the marker replacement
-        run: |
-          body=$'Finding.\n\n[//]: # (claude-finding F2)\n\n[//]: # (claude-finding F9)'
-          want=$'Finding.\n\n<!-- claude-finding id=F2 label=nit cat=tests sha=abc -->\n\n[//]: # (claude-finding F9)'
-          got=$(jq -nc --arg b "$body" '{id: 1, body: $b}' \
-            | jq -r --slurpfile rec schemas/examples/valid-findings.json --arg sha abc -f scripts/findings-markers.jq)
-          if [ "$got" != "$want" ]; then
-            printf '::error::scripts/findings-markers.jq gave:\n%s\n' "$got"
-            exit 1
-          fi
+      - name: Check the jq scripts
+        run: scripts/test-findings.sh
 
       - name: Check the schema the model fills
         run: |

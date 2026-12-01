@@ -3,15 +3,22 @@
   "repo": "redbubble/example-service",
   "pr": 412,
   "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
+  "base_sha": "8e0f1a2b3c4d5e6f7a8b9c0d3f1c2b7e9a4d5c6b",
   "review_run_id": 18234567890,
   "summary": "Changes suggested: the retry loop never stops when the upstream keeps returning 503.",
   "findings": [
     {
       "id": "F1",
+      "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
       "label": "important",
       "category": "bug",
+      "location": "inline",
       "file": "app/clients/upstream.py",
-      "lines": [42, 48],
+      "side": "new",
+      "lines": [
+        42,
+        48
+      ],
       "title": "Retry loop never stops on repeated 503s",
       "rationale": "Every request to the upstream hangs the worker for good once it starts returning 503, because the loop retries with no attempt limit.",
       "suggested_fix": "Stop after max_attempts (already in settings) and raise UpstreamUnavailable.",
@@ -20,10 +27,34 @@
     },
     {
       "id": "F2",
+      "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
+      "label": "important",
+      "category": "reliability",
+      "location": "inline",
+      "file": "app/clients/upstream.py",
+      "side": "old",
+      "lines": [
+        30,
+        34
+      ],
+      "title": "Request timeout removed",
+      "rationale": "These removed lines set a 5-second timeout: without them a slow upstream holds the worker until the load balancer gives up.",
+      "suggested_fix": "Keep timeout=settings.upstream_timeout on the session.",
+      "fixable": false,
+      "confidence": "high"
+    },
+    {
+      "id": "F3",
+      "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
       "label": "nit",
       "category": "tests",
+      "location": "inline",
       "file": "tests/clients/test_upstream.py",
-      "lines": [10, 10],
+      "side": "new",
+      "lines": [
+        10,
+        10
+      ],
       "title": "No test covers the retry path",
       "rationale": "A regression in the retry limit would ship unnoticed: the tests only cover a 200 response.",
       "suggested_fix": "Add a test where the stub returns 503 three times, then 200.",
@@ -31,16 +62,37 @@
       "confidence": "medium"
     },
     {
-      "id": "F3",
+      "id": "F4",
+      "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
       "label": "nit",
       "category": "style",
+      "location": "inline",
       "file": "app/clients/upstream.py",
-      "lines": [7, 7],
+      "side": "new",
+      "lines": [
+        7,
+        7
+      ],
       "title": "Unused import of time",
       "rationale": "time is imported and never used.",
       "suggested_fix": "Remove `import time`.",
       "fixable": true,
       "confidence": "high"
+    },
+    {
+      "id": "F5",
+      "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
+      "label": "nit",
+      "category": "maintainability",
+      "location": "summary",
+      "file": "app/clients/legacy_upstream.py",
+      "side": "new",
+      "lines": null,
+      "title": "Second upstream client left in place",
+      "rationale": "The pull request moves every caller to upstream.py, but legacy_upstream.py stays, so a fix to one client can miss the other.",
+      "suggested_fix": "Delete app/clients/legacy_upstream.py in this pull request or a follow-up.",
+      "fixable": false,
+      "confidence": "medium"
     }
   ]
 }
