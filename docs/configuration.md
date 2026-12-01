@@ -77,7 +77,8 @@ The review authenticates to the Claude API with
 [workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation)
 whenever the job has `id-token: write`: claude-code-action exchanges the job's GitHub OIDC token
 for a short-lived Claude API token, so there's no long-lived key to leak or rotate. To switch, add
-it to the workflow's `permissions:` and remove `anthropic-api-key`:
+it to the workflow's `permissions:`, and remove `anthropic-api-key` once the logs show every kind
+of run uses federation (see below):
 
 ```yaml
 permissions:

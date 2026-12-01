@@ -336,7 +336,8 @@ runs:
     # tools ahead of claude_args: the --permission-mode and --disallowedTools below undo that.
     # Read, Glob and Grep can't reach /proc, where the process environments hold the API key and
     # tokens, or claude-workload-identity/ in the runner's temp directory, where claude-code-action
-    # keeps the GitHub OIDC token and the Claude API token it's exchanged for, with federation. The gh on PATH is bin/gh, which keeps gh pr and gh issue to this repository.
+    # keeps the GitHub OIDC token and the Claude API token it's exchanged for, with federation. The
+    # gh on PATH is bin/gh, which keeps gh pr and gh issue to this repository.
     #
     # Claude Code reads its configuration from the checkout, and the checkout is the pull request:
     # anyone who can open one controls it. Hooks in .claude/settings.json or
