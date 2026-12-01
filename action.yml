@@ -12,7 +12,9 @@ author: Articore
 # merging one for claude-code-action, check the tools tag mode adds against --disallowedTools
 # below, and run scripts/test-config-isolation.sh with the Claude Code version it installs. Check
 # too that it still returns structured_output, and fails the step when there is none (see the
-# review step).
+# review step), and that it still writes safe.bareRepository=explicit to the global git config
+# (session-guard.ts). Before merging one for claude-code-action or actions/checkout, check where
+# it keeps credentials and tokens against the Read denies in the review step (docs/security.md).
 
 inputs:
   anthropic-api-key:
