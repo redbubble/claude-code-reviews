@@ -118,8 +118,9 @@
   the pull request event names, but the action reads the pull request from GitHub when it runs,
   and a re-run replays an old event. So if the PR's head is no longer that commit, the job fails:
   otherwise a re-run of an old run, after its branch had moved, would pass that commit on what the
-  PR holds now, and any other PR with that head would inherit the pass. The run for the newer
-  head covers the PR.
+  PR holds now, and any other PR with that head would inherit the pass. The newer head is
+  reviewed by the run its push starts. Where a push starts none, as with the label-only workflow
+  or a `[skip ci]` commit, add the review label again.
 - **The read-only tokens are in Claude's environment**, so the helpers it runs can use them. The
   GitHub tokens expire within an hour and are revoked when the job ends. The Atlassian access
   token isn't revoked: it lasts its full hour.
