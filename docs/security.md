@@ -74,9 +74,10 @@
   from the environment it starts Claude with (`base-action/src/parse-sdk-options.ts`), and the
   `/proc` and `--jq` limits below are a second layer. claude-code-action also keeps the OIDC token
   and the Claude API token it's exchanged for in `claude-workload-identity/` in the runner's temp
-  directory while Claude runs, so `action.yml` denies `Read` there too. Before merging a
-  claude-code-action update, check that it still deletes those variables, and that it still keeps
-  its token files in that directory: if it moves them, update the `Read` deny to match. The other
+  directory while Claude runs, so `action.yml` denies `Read` in the whole temp directory (see
+  below). Before merging a claude-code-action update, check that it still deletes those
+  variables, and that it still keeps its token files under the runner's temp directory: if it
+  moves them, update the `Read` deny to match. The other
   steps that see the variables are this action's own and the pinned actions. The IDs in
   `action.yml` are public, but only a GitHub OIDC token the federation rule accepts gets a Claude
   API token, and the rule accepts redbubble and teepublic only: the same reach as the org-wide API
@@ -92,6 +93,29 @@
   that passes Claude's input to `gh api -F`, which reads a value starting with `@` as a file. The
   inline-comment tool posts any text. The GitHub tokens in the job expire when it ends, so a leak
   of one lasts for the rest of the job at most. That's why `contents: write` is opt-in.
+- **Claude can't read the tokens on disk either.** The pull request is checked out with
+  `persist-credentials: false`, but claude-code-action then puts `github_token` in `origin`'s URL
+  in `.git/config` (`src/github/operations/git-config.ts`), so `action.yml` denies `Read` in the
+  checkout's `.git/`. It also denies `Read` in the runner's temp directory, which holds
+  claude-code-action's token files and the files earlier steps wrote their outputs to, such as
+  the Atlassian token. Before merging a claude-code-action update, check where it puts
+  credentials, and deny `Read` there.
+- **git ignores directories in the pull request that look like a git directory.** Every directory
+  in the checkout is the pull request's, and git takes one holding `HEAD`, `objects/`, `refs/` and
+  a `config` as the repository when it runs there. That `config` can name commands git runs, such
+  as `core.fsmonitor`, which runs whenever git reads the index, as `git ls-files` does, with the
+  job's secrets. Claude can `cd` into such a directory and run the allowed `git ls-files`, so the
+  review step sets `GIT_DIR` and `GIT_WORK_TREE` to the checkout, which stops git searching from
+  where it starts, and passes `safe.bareRepository=explicit`, `core.fsmonitor=false` and
+  `core.hooksPath=/dev/null` with `GIT_CONFIG_*`, which win over any repository config.
+  `scripts/test-git-isolation.sh` checks them with git alone: run it after changing that step's
+  `env`.
+- **A skip or review only passes the commit it looked at.** The check is reported on the commit
+  the pull request event names, but the action reads the pull request from GitHub when it runs,
+  and a re-run replays an old event. So if the PR's head is no longer that commit, the job fails:
+  otherwise a re-run of an old run, after its branch had moved, would pass that commit on what the
+  PR holds now, and any other PR with that head would inherit the pass. The run for the newer
+  head covers the PR.
 - **The read-only tokens are in Claude's environment**, so the helpers it runs can use them. The
   GitHub tokens expire within an hour and are revoked when the job ends. The Atlassian access
   token isn't revoked: it lasts its full hour.
