@@ -74,20 +74,19 @@ for var in "${env_vars[@]}"; do
   [[ $var == GIT_CONFIG_* ]] && config_vars+=("$var")
 done
 expect "with only the GIT_CONFIG_* settings, it doesn't" "$(run_git "${config_vars[@]}")" "didn't run"
-# The value of the GIT_CONFIG_* setting named $1, or nothing. Git only reads the settings with an
-# index below GIT_CONFIG_COUNT, so one at or above it counts as missing.
+# The value git uses for the setting named $1, or nothing. Git reads GIT_CONFIG_KEY_0 to
+# KEY_<COUNT-1> in order, the last one for a key wins, and key names ignore case.
 config_count=$(printf '%s\n' "${config_vars[@]}" | sed -n 's/^GIT_CONFIG_COUNT=//p')
+lower() { tr '[:upper:]' '[:lower:]' <<< "$1"; }
 config_value() {
-  local var index
-  for var in "${config_vars[@]}"; do
-    if [ "${var#GIT_CONFIG_KEY_*=}" = "$1" ]; then
-      index=${var%%=*}
-      index=${index#GIT_CONFIG_KEY_}
-      [[ $index =~ ^[0-9]+$ && $config_count =~ ^[0-9]+$ ]] && [ "$index" -lt "$config_count" ] &&
-        printf '%s\n' "${config_vars[@]}" | sed -n "s/^GIT_CONFIG_VALUE_$index=//p"
-      return
-    fi
+  local i key value=
+  [[ $config_count =~ ^[0-9]+$ ]] || return
+  for ((i = 0; i < config_count; i++)); do
+    key=$(printf '%s\n' "${config_vars[@]}" | sed -n "s/^GIT_CONFIG_KEY_$i=//p")
+    [ "$(lower "$key")" = "$(lower "$1")" ] &&
+      value=$(printf '%s\n' "${config_vars[@]}" | sed -n "s/^GIT_CONFIG_VALUE_$i=//p")
   done
+  printf '%s' "$value"
 }
 for setting in safe.bareRepository=explicit core.fsmonitor=false core.hooksPath=/dev/null; do
   key=${setting%%=*} value=${setting#*=}

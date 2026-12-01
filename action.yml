@@ -403,7 +403,7 @@ runs:
     # Every directory in the checkout is the pull request's, and git takes one shaped like a git
     # directory (HEAD, objects/, refs/, config) as the repository when it runs there, and runs
     # what its config names, such as core.fsmonitor, with the job's secrets. Claude can cd into one
-    # and run the allowed git ls-files. claude-code-action (v1.0.286 on) writes
+    # and run the allowed git ls-files. claude-code-action (v1.0.275 on) writes
     # safe.bareRepository=explicit to the global git config before Claude starts
     # (session-guard.ts); this step doesn't rely on that version. GIT_DIR and GIT_WORK_TREE pin git
     # to the checkout wherever it starts, and GIT_CONFIG_* refuse a bare repository found by

@@ -110,7 +110,7 @@
   as `core.fsmonitor`, which runs whenever git reads the index, as `git ls-files` does, with the
   job's secrets. Claude can `cd` into such a directory and run the allowed `git ls-files`. Two
   layers stop this:
-  - claude-code-action, since v1.0.286, writes `safe.bareRepository=explicit` to the global git
+  - claude-code-action, since v1.0.275, writes `safe.bareRepository=explicit` to the global git
     config, and `core.fsmonitor=false` to the checkout's, before it starts Claude
     (`prepareGitForSession` in `src/github/operations/session-guard.ts`). Before merging a
     claude-code-action update, check that it still does.
