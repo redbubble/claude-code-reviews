@@ -164,27 +164,27 @@ Schema draft 2020-12), with [examples](schemas/examples/). In short:
 - `findings`: one entry per new finding posted this run, inline or under "Additional findings",
   in posting order. Empty for a review with none. Earlier runs' findings, those the findings
   limit left out, and findings that don't name a file and line in this repository (about
-  another repository's file, or about something missing) aren't in it. Each has `id` (`F1`, `F2`, … unique within the run), `severity`
-  (`major`, `medium`, `low`), `category` (`security`, `bug`, `performance`, `reliability`,
+  another repository's file, or about something missing) aren't in it. Each has `id` (`F1`, `F2`, … unique within the run), `label`
+  (`important`, `pre_existing`, `nit`, `convention`), `category` (`security`, `bug`, `performance`, `reliability`,
   `maintainability`, `style`, `docs`, `tests`), `file`, `lines` (`[start, end]`), `title`,
   `rationale`, `suggested_fix`, `fixable` (true only for a local, mechanical, low-risk fix) and
   `confidence` (`high`, `medium`, `low`).
 
-Severity maps from the rules' labels: 🔴 Important is `major`, 🟣 Pre-existing is `medium`, a
-🟡 Nit is `medium` or `low` depending on whether it's about behaviour, and an Articore convention
-is `low`.
+`label` is the label the finding is posted with, so the record and the comment always agree:
+🔴 Important is `important`, 🟣 Pre-existing is `pre_existing`, 🟡 Nit is `nit` and 🟡 Articore
+convention is `convention`.
 
 **The marker.** When the record is valid, each inline comment for a finding ends with:
 
 ```html
-<!-- claude-finding id=F1 sev=medium cat=bug sha=<head_sha> -->
+<!-- claude-finding id=F1 label=nit cat=bug sha=<head_sha> -->
 ```
 
-`id`, `sev` and `cat` match the finding's entry in `findings.json`, and `sha` is its `head_sha`.
+`id`, `label` and `cat` match the finding's entry in `findings.json`, and `sha` is its `head_sha`.
 Findings under "Additional findings" have no inline comment, so no marker. claude-code-action
 strips HTML comments from what Claude posts, so Claude ends the comment with a placeholder,
 `[//]: # (claude-finding F1)` (a Markdown link reference definition, which GitHub doesn't show),
-and a step after validation replaces it with the marker, taking `sev` and `cat` from the record.
+and a step after validation replaces it with the marker, taking `label` and `cat` from the record.
 When the record is missing or invalid, the placeholders stay as they are. Read the marker from
 the comment through the API: GitHub doesn't show it. Only trust a marker in
 a comment from the review's own user (`github-actions[bot]`, or `claude[bot]`): anyone who can

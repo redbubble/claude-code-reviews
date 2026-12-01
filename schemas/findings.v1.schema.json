@@ -42,7 +42,7 @@
         "additionalProperties": false,
         "required": [
           "id",
-          "severity",
+          "label",
           "category",
           "file",
           "lines",
@@ -58,8 +58,9 @@
             "type": "string",
             "pattern": "^F[1-9][0-9]*$"
           },
-          "severity": {
-            "enum": ["major", "medium", "low"]
+          "label": {
+            "description": "The label the finding is posted with: important is Important, pre_existing is Pre-existing, nit is Nit and convention is Articore convention.",
+            "enum": ["important", "pre_existing", "nit", "convention"]
           },
           "category": {
             "enum": [

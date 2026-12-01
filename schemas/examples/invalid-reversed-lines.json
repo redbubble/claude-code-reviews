@@ -8,7 +8,7 @@
   "findings": [
     {
       "id": "F1",
-      "severity": "low",
+      "label": "nit",
       "category": "docs",
       "file": "README.md",
       "lines": [

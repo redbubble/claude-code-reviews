@@ -438,9 +438,8 @@ runs:
             (one about another repository's file, or about something missing, such as a
             CODEOWNERS file). Number them F1, F2 and so on, in the order you post them.
           - Classify each one:
-            - severity: 🔴 Important is `major`; 🟣 Pre-existing is `medium`; 🟡 Nit is `medium`
-              when it is about behaviour (a wrong result, error handling, security, performance,
-              a missing test) and `low` otherwise; 🟡 Articore convention is `low`.
+            - label, the one you post it with: 🔴 Important is `important`; 🟣 Pre-existing is
+              `pre_existing`; 🟡 Nit is `nit`; 🟡 Articore convention is `convention`.
             - category, the closest one: `security` (including Secrets, Data exposure and
               Infrastructure exposure), `bug`, `performance` (including Cost), `reliability`
               (including Rollback safety), `maintainability`, `style`, `docs` or `tests`.
@@ -552,9 +551,9 @@ runs:
     # The markers on the inline comments. claude-code-action's inline comment tool strips HTML
     # comments from what Claude posts, so Claude ends each finding's comment with a placeholder,
     # [//]: # (claude-finding F1), a Markdown link reference definition that GitHub doesn't show.
-    # This replaces each one in this run's comments with the full marker, the finding's severity
+    # This replaces each one in this run's comments with the full marker, the finding's label
     # and category taken from the validated record, and the head SHA from the GitHub context:
-    # <!-- claude-finding id=F1 sev=medium cat=bug sha=<head_sha> -->. Only the review's own
+    # <!-- claude-finding id=F1 label=nit cat=bug sha=<head_sha> -->. Only the review's own
     # comments (github-actions[bot] or claude[bot]) updated since the job started, so not earlier
     # runs' or anyone else's. A placeholder with an ID that isn't in the record stays as it is.
     # With no valid record there's nothing to take them from, so they all stay. Never fails the
