@@ -119,10 +119,11 @@
   and a re-run replays an old event. So if the PR's head is no longer that commit, the job fails:
   otherwise a re-run of an old run, after its branch had moved, would pass that commit on what the
   PR holds now, and any other PR with that head would inherit the pass. The newer head is
-  reviewed by the run its push starts. Where a push starts none, as with the label-only workflow
-  or a `[skip ci]` commit, remove the review label and add it again. GitHub can be slow to show a
-  push in the pull request: the step reads it 4 times over 15 seconds, and if the run for the new
-  head still fails, re-run it.
+  reviewed by the run its push starts. With the label-only workflow, where a push starts none,
+  remove the review label and add it again. After a `[skip ci]` commit, push another without it:
+  GitHub starts no `pull_request` run, labeled or not, while the PR's head commit has it. GitHub
+  can be slow to show a push in the pull request: the step reads it 4 times over 15 seconds, and
+  if the run for the new head still fails, re-run it.
 - **The read-only tokens are in Claude's environment**, so the helpers it runs can use them. The
   GitHub tokens expire within an hour and are revoked when the job ends. The Atlassian access
   token isn't revoked: it lasts its full hour.
