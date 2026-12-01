@@ -60,7 +60,9 @@ runs, see [Configuring the workflow](docs/configuration.md). Draft PRs aren't re
 they're marked ready, unless the run comes from a label being added (see
 [Reviewing only when asked](docs/configuration.md#reviewing-only-when-asked)).
 
-This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md).
+This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md). To authenticate
+to the Claude API without an API key secret, see
+[Workload identity federation](docs/configuration.md#workload-identity-federation).
 
 ### Pull requests that aren't reviewed
 

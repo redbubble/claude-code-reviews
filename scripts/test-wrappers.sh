@@ -123,6 +123,25 @@ refuses() {
   allows gh-read repos/cli/cli/releases --paginate
   allows gh-read repos/redbubble/x/releases/assets/1
 
+  # gh-read: an owner's case doesn't matter. TeePublic gets the teepublic token, not the public-only
+  # path that would refuse its private repositories.
+  allows gh-read repos/TeePublic/x/releases/assets/1
+  allows gh-read repos/RedBubble/x/releases/assets/1
+  mkdir -p "$tmp/token-stub"
+  printf '#!/bin/sh\necho "$GH_TOKEN"\n' > "$tmp/token-stub/gh"
+  chmod +x "$tmp/token-stub/gh"
+  for read in repos/TeePublic/x/contents/a repos/teepublic/x/contents/a repos/Redbubble/x/contents/a; do
+    want=tp
+    case "$read" in repos/[Rr]ed*) want=rb ;; esac
+    got=$(PATH="$repo/bin:$tmp/token-stub:/usr/bin:/bin" gh-read "$read" 2>&1)
+    if [ "$got" = "$want" ]; then
+      passed=$((passed + 1))
+    else
+      failed=$((failed + 1))
+      echo "FAIL: gh-read $read used token '$got', not '$want'"
+    fi
+  done
+
   # gh-read: release-asset downloads outside the two organisations, in any spelling.
   refuses gh-read repos/attacker/x/releases/assets/123
   refuses gh-read repos/attacker/x/Releases/Assets/123

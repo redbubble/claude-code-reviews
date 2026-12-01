@@ -60,6 +60,25 @@
   MCP server each leave a marker file, with no login or network: run it after changing
   `claude_args`, and before merging a claude-code-action update, with the Claude Code version
   that update installs.
+- **Workload identity federation removes the long-lived API key.** With it, the job holds a
+  short-lived Claude API token instead. `id-token: write` lets any step in the job request a
+  GitHub OIDC token for the repository, for any audience: not only the Claude API, but anything
+  that trusts the repository's tokens, such as a cloud role. Claude never gets that ability:
+  claude-code-action deletes `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`
+  from the environment it starts Claude with (`base-action/src/parse-sdk-options.ts`), and the
+  `/proc` and `--jq` limits below are a second layer. claude-code-action also keeps the OIDC token
+  and the Claude API token it's exchanged for in `claude-workload-identity/` in the runner's temp
+  directory while Claude runs, so `action.yml` denies `Read` there too. Before merging a
+  claude-code-action update, check that it still deletes those variables, and that it still keeps
+  its token files in that directory: if it moves them, update the `Read` deny to match. The other
+  steps that see the variables are this action's own and the pinned actions. The IDs in
+  `action.yml` are public, but only a GitHub OIDC token the federation rule accepts gets a Claude
+  API token, and the rule accepts redbubble and teepublic only: the same reach as the org-wide API
+  key secret. One difference: the secret is only available to private repositories, while the
+  rule, unless it checks `repository_visibility`, also accepts a public repository's workflows.
+  Pull requests from forks don't get an OIDC token unless the repository sends write tokens to
+  workflows from forks, so that's limited to people with write access to a public repository in
+  either organisation.
 - **Claude can't read its environment, where the API key and tokens are.** `action.yml` denies
   `Read` under `/proc`, which also covers `Glob`, `Grep` and symlinks to it, and `gh` and `gh-read`
   refuse a `--jq` program that reads the environment. Keep it that way for any tool you add: a
@@ -81,12 +100,12 @@
 Claude's permission checker rejects any command that expands a variable, so Claude can't run
 `GH_TOKEN=$TP_READ_TOKEN gh api ...`, and the action resets `GH_TOKEN` to the run's
 `GITHUB_TOKEN` before starting Claude. `gh-read` takes a `gh api` path and picks the read-only
-token itself from the organisation in it (`repos/redbubble/...` or `repos/teepublic/...`), so no
-command Claude runs contains a token or a variable. It only sends GET requests and allows only
-the flags a read needs (`-H`, `--jq`, `--template`, `--cache`, `-i`, `--paginate`, `--slurp`,
-`--silent`, `-X GET`), because local reviews give it your own token. `-H` only sets an `Accept`
-header for a GitHub JSON, raw, diff or patch response, and a `--jq` program can't read the
-environment (`env`, `$ENV`), where the tokens are.
+token itself from the organisation in it (`repos/redbubble/...` or `repos/teepublic/...`, in any
+case), so no command Claude runs contains a token or a variable. It only sends GET requests and
+allows only the flags a read needs (`-H`, `--jq`, `--template`, `--cache`, `-i`, `--paginate`,
+`--slurp`, `--silent`, `-X GET`), because local reviews give it your own token. `-H` only sets an
+`Accept` header for a GitHub JSON, raw, diff or patch response, and a `--jq` program can't read
+the environment (`env`, `$ENV`), where the tokens are.
 
 It also reads any other owner's repository, with the redbubble token, as long as it's public, so
 the review can read the upstream release notes of a dependency a PR bumps. It checks the

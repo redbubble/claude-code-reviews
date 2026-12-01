@@ -44,6 +44,14 @@ commit of this action always runs the same code. Pinning the
 [reusable workflow](#the-reusable-workflow-redbubble-only) doesn't do this: it calls the action
 at `master` whatever commit of it you use.
 
+A repository whose review job already has `id-token: write`, for example from workflow-level
+`permissions:` for a deploy, switches to
+[workload identity federation](#workload-identity-federation) on its first run with an action
+commit that has it, and its `anthropic-api-key` is ignored from then on. That's as soon as it
+reaches `master` for a repository on `master` or a caller of the reusable workflow, and when it
+moves its pin for a pinned one. If the token exchange is refused, the review fails rather than
+falling back to the key.
+
 ## Pinning the rules
 
 The rules follow `master` of redbubble/claude-code-reviews-rules by default, so a rule change
@@ -64,6 +72,37 @@ To update, change the SHA in a pull request. The review on that pull request use
 so you see how they behave on your code before merging. To go back to following every change,
 remove `rules-ref`. A pinned repository gets no rule changes until it updates, fixes included,
 and nothing tells it a newer version exists.
+
+## Workload identity federation
+
+The review authenticates to the Claude API with
+[workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation)
+whenever the job has `id-token: write`: claude-code-action exchanges the job's GitHub OIDC token
+for a short-lived Claude API token, so there's no long-lived key to leak or rotate. To switch, add
+it to the workflow's `permissions:`, and remove `anthropic-api-key` once the logs show every kind
+of run uses federation (see below):
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+  id-token: write
+```
+
+That's all: the Anthropic organisation, workspace, federation rule and service account are set in
+`action.yml`. They're identifiers, not secrets. The rule only accepts OIDC tokens from the
+redbubble and teepublic organisations. `id-token: write` gives no access to the repository, but
+lets the job authenticate as the repository to anything that trusts its GitHub OIDC tokens, such
+as a cloud role. Claude never gets it: see [Security notes](security.md). With the
+[reusable workflow](#the-reusable-workflow-redbubble-only), add it to the calling workflow's
+permissions.
+
+Without `id-token: write`, the review uses `anthropic-api-key` as before. With it, the key is
+ignored, and the run's log says so. Runs that GitHub doesn't give an OIDC token to, even with
+`id-token: write`, still use the key: possibly Dependabot's (see
+[Reviewing Dependabot pull requests](dependabot.md)) and fork pull requests'. Remove the key once
+the log of each kind of run your repository reviews says it used workload identity federation.
 
 ## Choosing the model
 

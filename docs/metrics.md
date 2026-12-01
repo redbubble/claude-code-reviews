@@ -30,4 +30,5 @@ that ends within a few seconds of a minute, and right for the rest.
 A review that fails after Claude returns a result, such as running out of turns, still sends its
 cost, time and tokens, tagged `outcome:failure`. Runs cancelled during the review, or that fail
 before Claude returns a result, send no cost, though Anthropic still charges for them. For the
-real cost of all reviews, see the API key's usage in the Anthropic Console.
+real cost of all reviews, see the API key's, or the federation service account's, usage in the
+Anthropic Console.
