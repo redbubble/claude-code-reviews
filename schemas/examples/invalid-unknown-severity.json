@@ -11,11 +11,15 @@
       "severity": "critical",
       "category": "security",
       "file": "app/auth.py",
-      "lines": [3, 9],
+      "lines": [
+        3,
+        9
+      ],
       "title": "Token compared with ==",
       "rationale": "A timing attack can recover the token.",
       "suggested_fix": "Use hmac.compare_digest.",
-      "fixable": true
+      "fixable": true,
+      "confidence": "high"
     }
   ]
 }
