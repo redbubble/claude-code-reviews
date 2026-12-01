@@ -39,16 +39,16 @@ A required check needs the default triggers in [Usage](../README.md#usage), wher
 We keep the action working with every rules version, so most repositories leave this on
 `master` and pin the rules instead.
 
+Either way, the actions this one uses are pinned to commit SHAs in `action.yml`, so a pinned
+commit of this action always runs the same code. Pinning the
+[reusable workflow](#the-reusable-workflow-redbubble-only) doesn't do this: it calls the action
+at `master` whatever commit of it you use.
+
 A repository whose review job already has `id-token: write`, for example from workflow-level
 `permissions:` for a deploy, switches to
 [workload identity federation](#workload-identity-federation) when it moves to a commit that has
 it, and its `anthropic-api-key` is ignored from then on. If the token exchange is refused, the
 review fails rather than falling back to the key.
-
-Either way, the actions this one uses are pinned to commit SHAs in `action.yml`, so a pinned
-commit of this action always runs the same code. Pinning the
-[reusable workflow](#the-reusable-workflow-redbubble-only) doesn't do this: it calls the action
-at `master` whatever commit of it you use.
 
 ## Pinning the rules
 

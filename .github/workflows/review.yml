@@ -11,7 +11,8 @@
 #
 # Permissions aren't set here: the calling workflow's are the most the job gets, and a repository
 # chooses contents: read or write (see Resolving or minimising earlier findings). With id-token:
-# write there, the review uses workload identity federation and ignores ANTHROPIC_API_KEY.
+# write there, the review uses workload identity federation and ignores ANTHROPIC_API_KEY, on runs
+# that GitHub gives an OIDC token to.
 
 name: Claude Code Review
 
