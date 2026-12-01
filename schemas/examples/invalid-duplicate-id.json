@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "repo": "redbubble/example-service",
+  "pr": 412,
+  "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
+  "review_run_id": 18234567890,
+  "summary": "Two findings that share an ID, one with its lines reversed: valid to JSON Schema alone, invalid to validate-findings.py.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "category": "docs",
+      "file": "README.md",
+      "lines": [20, 12],
+      "title": "Wrong flag name",
+      "rationale": "The README says --verbose; the CLI takes --debug.",
+      "suggested_fix": "Say --debug.",
+      "fixable": true,
+      "confidence": "high"
+    },
+    {
+      "id": "F1",
+      "severity": "low",
+      "category": "docs",
+      "file": "README.md",
+      "lines": [30, 30],
+      "title": "Broken link",
+      "rationale": "The link to docs/setup.md is a 404.",
+      "suggested_fix": "Link to docs/bootstrapping.md.",
+      "fixable": true,
+      "confidence": "high"
+    }
+  ]
+}

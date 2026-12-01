@@ -1,0 +1,70 @@
+# Checks the findings record's contract: every example in schemas/examples/ is valid or invalid
+# as its name says, with the validator and versions the review uses, and the part of the schema
+# the model fills is one the Claude Code CLI accepts for --json-schema (Ajv's default draft, strict
+# mode) and can go into claude_args in single quotes.
+
+name: Findings schema
+
+on:
+  pull_request:
+    paths:
+      - schemas/**
+      - scripts/findings-*
+      - scripts/validate-findings.py
+      - .github/workflows/findings-schema.yml
+  push:
+    branches: [master]
+    paths:
+      - schemas/**
+      - scripts/findings-*
+      - scripts/validate-findings.py
+      - .github/workflows/findings-schema.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the validator
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --isolated --disable-pip-version-check \
+            --no-deps --only-binary :all: -r scripts/findings-requirements.txt
+
+      - name: Validate the examples
+        run: |
+          schema=schemas/findings.v1.schema.json
+          failed=0
+          for f in schemas/examples/*.json; do
+            case $(basename "$f") in
+              valid-*) want=0 ;;
+              invalid-*) want=1 ;;
+              *) echo "::error file=$f::Name examples valid-*.json or invalid-*.json"; failed=1; continue ;;
+            esac
+            if out=$("$RUNNER_TEMP/venv/bin/python" -I scripts/validate-findings.py "$schema" "$f"); then got=0; else got=$?; fi
+            if [ "$got" = "$want" ]; then
+              echo "ok: $f"
+            else
+              echo "::error file=$f::Expected exit $want, got $got: $out"
+              failed=1
+            fi
+            [ -n "$out" ] && sed 's/^/    /' <<< "$out"
+          done
+          exit "$failed"
+
+      - name: Check the schema the model fills
+        run: |
+          jq -c -f scripts/findings-model-schema.jq schemas/findings.v1.schema.json > "$RUNNER_TEMP/model.json"
+          if grep -q "'" "$RUNNER_TEMP/model.json"; then
+            echo "::error::The model's schema has a single quote, which would break claude_args in action.yml"
+            exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          npx --yes ajv-cli@5.0.0 compile --strict=true -s model.json

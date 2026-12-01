@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/redbubble/claude-code-reviews/schemas/findings.v1.schema.json",
+  "title": "Claude code review findings, version 1",
+  "description": "The new findings one Claude Code review run posted on a pull request. Uploaded as the claude-review-findings workflow artifact. repo, pr, head_sha and review_run_id come from the GitHub context, never from the model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "repo", "pr", "head_sha", "review_run_id", "summary", "findings"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "repo": {
+      "description": "The repository, as owner/name.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "pr": {
+      "description": "The pull request number.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "head_sha": {
+      "description": "The head commit of the pull request that the run reviewed.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "review_run_id": {
+      "description": "The GitHub Actions run ID of the review.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "summary": {
+      "description": "One or two plain sentences: the verdict and what decides it.",
+      "type": "string"
+    },
+    "findings": {
+      "description": "Every new finding posted this run, inline or in the summary. Empty for a review with none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "severity",
+          "category",
+          "file",
+          "lines",
+          "title",
+          "rationale",
+          "suggested_fix",
+          "fixable",
+          "confidence"
+        ],
+        "properties": {
+          "id": {
+            "description": "F1, F2 and so on, unique within this review. Matches the id in the inline comment marker.",
+            "type": "string",
+            "pattern": "^F[1-9][0-9]*$"
+          },
+          "severity": {
+            "enum": ["major", "medium", "low"]
+          },
+          "category": {
+            "enum": [
+              "security",
+              "bug",
+              "performance",
+              "reliability",
+              "maintainability",
+              "style",
+              "docs",
+              "tests"
+            ]
+          },
+          "file": {
+            "description": "Path of the file, relative to the repository root.",
+            "type": "string",
+            "minLength": 1
+          },
+          "lines": {
+            "description": "The first and last line of the finding, in the new version of the file.",
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1 },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "title": {
+            "description": "One line naming the problem.",
+            "type": "string",
+            "minLength": 1
+          },
+          "rationale": {
+            "description": "Why it is a problem: who is affected, what happens, and when.",
+            "type": "string",
+            "minLength": 1
+          },
+          "suggested_fix": {
+            "description": "What to change. Empty when there is no concrete fix.",
+            "type": "string"
+          },
+          "fixable": {
+            "description": "true only when the fix is local to the lines named, mechanical and low-risk.",
+            "type": "boolean"
+          },
+          "confidence": {
+            "enum": ["high", "medium", "low"]
+          }
+        }
+      }
+    }
+  }
+}

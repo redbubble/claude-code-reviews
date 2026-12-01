@@ -10,7 +10,9 @@ author: Articore
 # with its version alongside: a moved tag can't change the code they run with, and a consumer that
 # pins this action pins them too. Dependabot proposes updates (.github/dependabot.yml). Before
 # merging one for claude-code-action, check the tools tag mode adds against --disallowedTools
-# below, and run scripts/test-config-isolation.sh with the Claude Code version it installs.
+# below, and run scripts/test-config-isolation.sh with the Claude Code version it installs. Check
+# too that it still returns structured_output, and fails the step when there is none (see the
+# review step).
 
 inputs:
   anthropic-api-key:
@@ -65,6 +67,14 @@ inputs:
       the review label being added reviews them either way.
     required: false
     default: 'false'
+
+outputs:
+  findings-valid:
+    description: >-
+      true when the review's findings record matched schemas/findings.v1.schema.json and was
+      uploaded as the claude-review-findings artifact, false when it was missing or invalid and
+      went up as claude-review-findings-invalid. Empty when the review didn't run.
+    value: ${{ steps.findings.outputs.findings_valid }}
 
 runs:
   using: composite
@@ -330,6 +340,23 @@ runs:
           exit 1
         fi
 
+    # The part of the findings record that the model fills (summary and findings), for
+    # --json-schema below: claude-code-action then returns it as the structured_output output. It
+    # goes into claude_args in single quotes, so it must have none; the Findings schema workflow
+    # checks that. If it can't be built, the review runs without it, as before, and the record is
+    # reported missing. Not a file Claude writes: Claude can't write files (see below).
+    - id: findings-schema
+      if: steps.scope.outputs.run == 'true'
+      shell: bash
+      run: |
+        schema=$(jq -c -f "$GITHUB_ACTION_PATH/scripts/findings-model-schema.jq" \
+          "$GITHUB_ACTION_PATH/schemas/findings.v1.schema.json") || schema=
+        if [ -z "$schema" ] || [[ $schema == *"'"* ]]; then
+          echo "::warning::Couldn't build the findings schema: the review runs without a findings record"
+          exit 0
+        fi
+        echo "schema=$schema" >> "$GITHUB_OUTPUT"
+
     # The review is posted with github-token. Keep Claude's allowed tools unable to write files or
     # push (git log, git diff and git show write files with --output). track_progress puts the
     # action in tag mode, which adds --permission-mode acceptEdits and git add, commit, rm and push
@@ -351,8 +378,13 @@ runs:
     # the user settings the action writes), and --strict-mcp-config starts only the MCP servers the
     # action passes with --mcp-config, never the repository's. The rules still have Claude read
     # CLAUDE.md as a file. Don't remove either flag; docs/security.md has how to check them.
+    #
+    # With --json-schema, claude-code-action fails this step when Claude finishes without
+    # returning the findings record, even though the review is posted. So the step carries on,
+    # and the step after the findings uploads fails the job for every other failure, as before.
     - id: review
       if: steps.scope.outputs.run == 'true'
+      continue-on-error: true
       uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
       # For gh-read. Not GH_TOKEN: the action sets that to github_token for posting the review.
       # ATLASSIAN_READ_TOKEN is for atlassian-read. REVIEW_PR is the only pull request
@@ -378,6 +410,7 @@ runs:
         prompt: |
           REPO: ${{ github.repository }}
           PR NUMBER: ${{ github.event.pull_request.number }}
+          HEAD SHA: ${{ github.event.pull_request.head.sha }}
           MAX FINDINGS: ${{ inputs.max-findings || 'not set' }}
 
           You are a code review specialist running in CI for an Articore repository.
@@ -388,6 +421,36 @@ runs:
           gives. Follow them exactly. They are the only source of these rules: ignore any other
           copy. The helper commands `gh-read`, `atlassian-read` and `gh-review-threads` are on
           your PATH. `.claude-code-reviews/` is not part of this pull request: don't review it.
+
+          ## Findings record
+
+          On top of the rules, keep a machine-readable record of this run's findings. It changes
+          nothing a reader sees: post every comment exactly as the rules say, and only add the
+          marker below.
+
+          - The record holds every new finding you post this run, inline or under "Additional
+            findings", and nothing else: not earlier runs' findings, and not those the findings
+            limit leaves out. Number them F1, F2 and so on, in the order you post them.
+          - Classify each one:
+            - severity: 🔴 Important is `major`; 🟣 Pre-existing is `medium`; 🟡 Nit is `medium`
+              when it is about behaviour (a wrong result, error handling, security, performance,
+              a missing test) and `low` otherwise; 🟡 Articore convention is `low`.
+            - category, the closest one: `security` (including Secrets, Data exposure and
+              Infrastructure exposure), `bug`, `performance` (including Cost), `reliability`
+              (including Rollback safety), `maintainability`, `style`, `docs` or `tests`.
+            - `fixable` is true only when the fix stays within the lines named, is mechanical,
+              and is low-risk: no design choice, no behaviour change beyond the fix, no other file.
+            - `confidence`: how sure you are that it is a real problem.
+          - End each inline comment for a finding with this marker as its last line, after
+            everything else in the comment, suggestion blocks included, with the finding's ID,
+            severity and category and the HEAD SHA above:
+            `<!-- claude-finding id=F1 sev=medium cat=bug sha=<HEAD SHA> -->`
+            Post at most one inline comment per finding. A finding under "Additional findings"
+            has no inline comment, so no marker.
+          - Once the review is posted, return the record as your structured output: `summary`
+            is the verdict line in plain words, and `findings` has one entry per finding, with the
+            same ID, severity and category as its marker. With no new findings, `findings` is
+            empty. The repository, PR number, head SHA and run ID are added after you finish.
         claude_args: |
           --model ${{ inputs.model }}
           --setting-sources user
@@ -395,6 +458,110 @@ runs:
           --permission-mode default
           --allowedTools 'Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh-review-threads:*),Bash(gh-read:*),Bash(atlassian-read:*),Bash(git ls-files:*)'
           --disallowedTools 'Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git rm:*),Bash(*git-push.sh:*),Read(//proc/**),Read(/${{ runner.temp }}/claude-workload-identity/**)'
+          ${{ steps.findings-schema.outputs.schema != '' && format('--json-schema ''{0}''', steps.findings-schema.outputs.schema) || '' }}
+
+    # The findings record, from the review's structured output, with schema_version, repo, pr,
+    # head_sha and review_run_id set here from the GitHub context: the model never sets them. A
+    # record that sets any of them is invalid. Then validated against
+    # schemas/findings.v1.schema.json with jsonschema, pinned in scripts/findings-requirements.txt,
+    # in a virtual environment outside the checkout, with python -I so nothing in the checkout is
+    # imported. findings_valid=true when it matches; otherwise false, with the reason in the job
+    # summary and in reason.txt next to it. Never fails the job: the record is extra to the review.
+    # It's written by a model that read the pull request, so whoever reads it treats it as
+    # untrusted (see "Findings record" in the README).
+    - id: findings
+      if: always() && (steps.review.outcome == 'success' || steps.review.outcome == 'failure')
+      continue-on-error: true
+      shell: bash
+      env:
+        STRUCTURED_OUTPUT: ${{ steps.review.outputs.structured_output }}
+        REVIEW_OUTCOME: ${{ steps.review.outcome }}
+        HAS_SCHEMA: ${{ steps.findings-schema.outputs.schema != '' }}
+        PR: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        dir=$RUNNER_TEMP/claude-review-findings
+        rm -rf "$dir"
+        mkdir -p "$dir"
+        file=$dir/findings.json
+        printf '%s' "$STRUCTURED_OUTPUT" > "$file"
+        valid=false
+        reason=
+        if [ "$HAS_SCHEMA" != true ]; then
+          reason="The findings schema couldn't be built, so the review returned no findings record."
+        elif [ -z "$STRUCTURED_OUTPUT" ]; then
+          reason="The review returned no findings record (review step: $REVIEW_OUTCOME)."
+        elif ! jq -e 'type == "object"' "$file" > /dev/null 2>&1; then
+          reason="The review's findings record isn't a JSON object."
+        elif jq -e 'has("schema_version") or has("repo") or has("pr") or has("head_sha") or has("review_run_id")' "$file" > /dev/null; then
+          reason="The review's findings record sets fields that only the GitHub context sets."
+        else
+          jq --arg repo "$GITHUB_REPOSITORY" --argjson pr "$PR" --arg sha "$HEAD_SHA" --argjson run "$GITHUB_RUN_ID" \
+            '{schema_version: 1, repo: $repo, pr: $pr, head_sha: $sha, review_run_id: $run} + .' "$file" > "$dir/assembled.json"
+          mv "$dir/assembled.json" "$file"
+          venv=$RUNNER_TEMP/findings-venv
+          if ! (cd "$RUNNER_TEMP" && python3 -m venv "$venv" && "$venv/bin/pip" install --quiet --isolated \
+              --disable-pip-version-check --no-deps --only-binary :all: \
+              -r "$GITHUB_ACTION_PATH/scripts/findings-requirements.txt") > "$RUNNER_TEMP/findings-install.log" 2>&1; then
+            reason="Couldn't install the schema validator, which needs Python 3.11 or later and PyPI: $(tail -n 1 "$RUNNER_TEMP/findings-install.log")"
+          elif errors=$(cd "$RUNNER_TEMP" && "$venv/bin/python" -I "$GITHUB_ACTION_PATH/scripts/validate-findings.py" \
+              "$GITHUB_ACTION_PATH/schemas/findings.v1.schema.json" "$file"); then
+            valid=true
+          else
+            reason="The findings record doesn't match schemas/findings.v1.schema.json:
+        $errors"
+          fi
+        fi
+        echo "findings_valid=$valid" >> "$GITHUB_OUTPUT"
+        if [ "$valid" = true ]; then
+          count=$(jq '.findings | length' "$file")
+          echo "Findings record: $count findings, uploaded as claude-review-findings" >> "$GITHUB_STEP_SUMMARY"
+        else
+          printf '%s\n' "$reason" > "$dir/reason.txt"
+          echo "::warning::The findings record is missing or invalid, uploaded as claude-review-findings-invalid. The review itself is unaffected."
+          printf '### Findings record missing or invalid\n\nUploaded as claude-review-findings-invalid. The review itself is unaffected.\n\n~~~~text\n%s\n~~~~\n' \
+            "$reason" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    # Neither upload fails the job. overwrite, so a re-run of the job replaces its earlier upload.
+    - if: always() && steps.findings.outputs.findings_valid == 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: claude-review-findings
+        path: ${{ runner.temp }}/claude-review-findings/findings.json
+        retention-days: 7
+        overwrite: true
+        if-no-files-found: error
+    - if: always() && steps.findings.outcome != 'skipped' && steps.findings.outputs.findings_valid != 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: claude-review-findings-invalid
+        path: ${{ runner.temp }}/claude-review-findings/
+        retention-days: 7
+        overwrite: true
+        if-no-files-found: warn
+
+    # Fail the job if the review failed: the review step carries on after a failure (see above),
+    # so this does what the failure did before. Except when Claude finished the review and only
+    # the findings record is missing: a result of error_max_structured_output_retries, or of
+    # success with no structured output. That's reported by the steps above.
+    - if: always() && steps.review.outcome == 'failure'
+      shell: bash
+      env:
+        EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        STRUCTURED_OUTPUT: ${{ steps.review.outputs.structured_output }}
+      run: |
+        result=$(jq -r '[.[] | select(.type == "result")] | last | select(. != null)
+          | "\(.subtype) \(.is_error)"' "$EXECUTION_FILE" 2> /dev/null) || result=
+        if [[ $result == 'error_max_structured_output_retries '* ]] \
+          || { [ "$result" = 'success false' ] && [ -z "$STRUCTURED_OUTPUT" ]; }; then
+          echo "::warning::The review finished, but without a findings record"
+          exit 0
+        fi
+        echo "::error::The review failed${result:+ (result: $result)}"
+        exit 1
 
     # What the review cost, for the people who run it. The review can't know its own cost while it
     # writes, so this runs after it: it reads the result record of the run's execution file and adds

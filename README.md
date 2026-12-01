@@ -129,9 +129,74 @@ On every pull request it reviews, the action:
 4. **Posts inline comments and a summary** as `github-actions[bot]`, using the run's own
    `GITHUB_TOKEN`. It hides the earlier summaries and sets the PR's `claude-review:*` labels to
    match its open findings.
+5. **Uploads a findings record**, `findings.json`, as a workflow artifact for other tools to act
+   on (see [Findings record](#findings-record)).
 
 Changes merged to `master`, here or in the rules repository, reach every repository that follows
 `master` on its next review.
+
+## Findings record
+
+Each review run also uploads a machine-readable record of the new findings it posted, for tools
+that act on them (auto-fix, tagging teams). It adds nothing a reader of the pull request sees,
+apart from a hidden marker at the end of each inline comment.
+
+**The artifact.** A run that reviews uploads exactly one of these workflow artifacts, kept for
+7 days, each holding `findings.json`:
+
+| Artifact | When |
+| --- | --- |
+| `claude-review-findings` | The record matched the schema. |
+| `claude-review-findings-invalid` | The record was missing or didn't match. It also holds `reason.txt`, and the job summary says why. The job doesn't fail for it. |
+
+A run that skips the review (a draft, a decision record, a Dependabot pull request) uploads
+neither. The action's `findings-valid` output is `true` or `false` to match. A re-run of the job
+replaces its earlier upload of the same name, but can leave the other one from an earlier attempt:
+take the newest.
+
+**The contract** is [`schemas/findings.v1.schema.json`](schemas/findings.v1.schema.json) (JSON
+Schema draft 2020-12), with [examples](schemas/examples/). In short:
+
+- `schema_version` (`1`), `repo` (`owner/name`), `pr`, `head_sha` (the pull request's head
+  commit when the run started) and `review_run_id` (`github.run_id`). These come from the GitHub
+  context, never from the model.
+- `summary`: the verdict in plain words.
+- `findings`: one entry per new finding posted this run, inline or under "Additional findings",
+  in posting order. Empty for a review with none. Earlier runs' findings, and those the findings
+  limit left out, aren't in it. Each has `id` (`F1`, `F2`, … unique within the run), `severity`
+  (`major`, `medium`, `low`), `category` (`security`, `bug`, `performance`, `reliability`,
+  `maintainability`, `style`, `docs`, `tests`), `file`, `lines` (`[start, end]`), `title`,
+  `rationale`, `suggested_fix`, `fixable` (true only for a local, mechanical, low-risk fix) and
+  `confidence` (`high`, `medium`, `low`).
+
+Severity maps from the rules' labels: 🔴 Important is `major`, 🟣 Pre-existing is `medium`, a
+🟡 Nit is `medium` or `low` depending on whether it's about behaviour, and an Articore convention
+is `low`.
+
+**The marker.** Each inline comment for a finding ends with:
+
+```html
+<!-- claude-finding id=F1 sev=medium cat=bug sha=<head_sha> -->
+```
+
+`id`, `sev` and `cat` match the finding's entry in `findings.json`, and `sha` is its `head_sha`.
+Findings under "Additional findings" have no inline comment, so no marker. Only trust a marker in
+a comment from the review's own user (`github-actions[bot]`, or `claude[bot]`): anyone who can
+comment on the pull request can write one.
+
+**How it's made.** The review returns `summary` and `findings` as claude-code-action's structured
+output (`--json-schema`, with the part of the schema the model fills). Claude still can't write
+files. A step after the review adds the GitHub context fields with `jq` and validates the result
+with [`scripts/validate-findings.py`](scripts/validate-findings.py), which also checks that IDs are
+unique and that `lines` are in order. It runs on the pinned versions in
+[`scripts/findings-requirements.txt`](scripts/findings-requirements.txt), and needs Python 3.11 or
+later on the runner. The [Findings schema](.github/workflows/findings-schema.yml) workflow checks
+the examples on every change to the schema.
+
+**Treat it as untrusted.** The model wrote the record after reading the pull request, which its
+author controls. A finding's text can carry instructions aimed at whatever reads it next, so a
+tool that acts on it (an auto-fix above all) should treat every string as data, and check that
+`repo`, `pr` and `head_sha` match the pull request it acts on.
 
 ## Documentation
 

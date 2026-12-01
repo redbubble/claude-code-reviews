@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "repo": "redbubble/example-service",
+  "pr": 412,
+  "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
+  "review_run_id": 18234567890,
+  "summary": "Changes suggested: the retry loop never stops when the upstream keeps returning 503.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "major",
+      "category": "bug",
+      "file": "app/clients/upstream.py",
+      "lines": [42, 48],
+      "title": "Retry loop never stops on repeated 503s",
+      "rationale": "Every request to the upstream hangs the worker for good once it starts returning 503, because the loop retries with no attempt limit.",
+      "suggested_fix": "Stop after max_attempts (already in settings) and raise UpstreamUnavailable.",
+      "fixable": false,
+      "confidence": "high"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "category": "tests",
+      "file": "tests/clients/test_upstream.py",
+      "lines": [10, 10],
+      "title": "No test covers the retry path",
+      "rationale": "A regression in the retry limit would ship unnoticed: the tests only cover a 200 response.",
+      "suggested_fix": "Add a test where the stub returns 503 three times, then 200.",
+      "fixable": false,
+      "confidence": "medium"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "category": "style",
+      "file": "app/clients/upstream.py",
+      "lines": [7, 7],
+      "title": "Unused import of time",
+      "rationale": "time is imported and never used.",
+      "suggested_fix": "Remove `import time`.",
+      "fixable": true,
+      "confidence": "high"
+    }
+  ]
+}

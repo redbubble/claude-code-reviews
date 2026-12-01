@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "repo": "redbubble/example-service",
+  "pr": 412,
+  "head_sha": "3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d",
+  "review_run_id": 18234567890,
+  "summary": "Changes suggested.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "critical",
+      "category": "security",
+      "file": "app/auth.py",
+      "lines": [3, 9],
+      "title": "Token compared with ==",
+      "rationale": "A timing attack can recover the token.",
+      "suggested_fix": "Use hmac.compare_digest.",
+      "fixable": true
+    }
+  ]
+}
