@@ -13,7 +13,10 @@ still costs a full review. To review them, add `review-dependabot`:
 Dependabot's runs only get the secrets added under *Secrets and variables → Dependabot*, not the
 Actions secrets, so add the review's there too (see
 [CI Bootstrapping](bootstrapping.md#3-add-the-secrets-to-both-organisations)). Without them, every Dependabot
-review fails.
+review fails. That includes `ANTHROPIC_API_KEY` with
+[workload identity federation](configuration.md#workload-identity-federation), unless a Dependabot
+run's log says it used federation: if GitHub gives Dependabot's run no OIDC token, the review
+falls back to the key.
 
 To review one Dependabot pull request without the input, add the `claude-review` label. For that,
 the workflow in [Usage](../README.md#usage) also needs the `labeled` type, and an `if:` that lets through every

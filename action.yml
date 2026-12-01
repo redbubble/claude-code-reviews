@@ -316,13 +316,17 @@ runs:
         fi
 
         if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-          echo "::notice::Authenticating to the Claude API with workload identity federation"
+          if [ "$HAS_API_KEY" = true ]; then
+            echo "::notice::Authenticating to the Claude API with workload identity federation, as the job has id-token: write. anthropic-api-key is ignored."
+          else
+            echo "::notice::Authenticating to the Claude API with workload identity federation"
+          fi
           echo method=federation >> "$GITHUB_OUTPUT"
         elif [ "$HAS_API_KEY" = true ]; then
           echo "::notice::Authenticating to the Claude API with anthropic-api-key. Add id-token: write to the job's permissions to use workload identity federation instead."
           echo method=api-key >> "$GITHUB_OUTPUT"
         else
-          echo "::error::No Claude API credential: add id-token: write to the job's permissions, for workload identity federation"
+          echo "::error::No Claude API credential: GitHub gave the job no OIDC token, and anthropic-api-key is empty. Add id-token: write to the job's permissions; runs that GitHub doesn't give one to even then, such as some Dependabot and fork pull request runs, need anthropic-api-key"
           exit 1
         fi
 

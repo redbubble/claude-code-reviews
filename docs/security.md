@@ -61,9 +61,14 @@
   `claude_args`, and before merging a claude-code-action update, with the Claude Code version
   that update installs.
 - **Workload identity federation removes the long-lived API key.** With it, the job holds a
-  short-lived Claude API token instead, and `id-token: write` lets any step in the job request a
-  GitHub OIDC token for the repository. Claude can't read either: the same `/proc` and `--jq`
-  limits below cover the OIDC request token in its environment. The IDs in `action.yml` are
+  short-lived Claude API token instead. `id-token: write` lets any step in the job request a
+  GitHub OIDC token for the repository, for any audience: not only the Claude API, but anything
+  that trusts the repository's tokens, such as a cloud role. Claude never gets that ability:
+  claude-code-action deletes `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`
+  from the environment it starts Claude with (`base-action/src/parse-sdk-options.ts`), and the
+  `/proc` and `--jq` limits below are a second layer. Before merging a claude-code-action update,
+  check it still deletes them. The other steps that see them are this action's own and the pinned
+  actions. The IDs in `action.yml` are
   public, but only a GitHub OIDC token the federation rule accepts gets a Claude API token, and
   the rule accepts redbubble and teepublic only: the same reach as the org-wide API key secret.
   One difference: the secret is only available to private repositories, while the rule, unless

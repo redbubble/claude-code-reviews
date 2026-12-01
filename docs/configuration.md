@@ -39,6 +39,12 @@ A required check needs the default triggers in [Usage](../README.md#usage), wher
 We keep the action working with every rules version, so most repositories leave this on
 `master` and pin the rules instead.
 
+A repository whose review job already has `id-token: write`, for example from workflow-level
+`permissions:` for a deploy, switches to
+[workload identity federation](#workload-identity-federation) when it moves to a commit that has
+it, and its `anthropic-api-key` is ignored from then on. If the token exchange is refused, the
+review fails rather than falling back to the key.
+
 Either way, the actions this one uses are pinned to commit SHAs in `action.yml`, so a pinned
 commit of this action always runs the same code. Pinning the
 [reusable workflow](#the-reusable-workflow-redbubble-only) doesn't do this: it calls the action
@@ -83,13 +89,17 @@ permissions:
 
 That's all: the Anthropic organisation, workspace, federation rule and service account are set in
 `action.yml`. They're identifiers, not secrets. The rule only accepts OIDC tokens from the
-redbubble and teepublic organisations. `id-token: write` lets the job request an OIDC token; it
-gives no access to the repository. With the
+redbubble and teepublic organisations. `id-token: write` gives no access to the repository, but
+lets the job authenticate as the repository to anything that trusts its GitHub OIDC tokens, such
+as a cloud role. Claude never gets it: see [Security notes](security.md). With the
 [reusable workflow](#the-reusable-workflow-redbubble-only), add it to the calling workflow's
 permissions.
 
 Without `id-token: write`, the review uses `anthropic-api-key` as before. With it, the key is
-ignored, so a repository can remove it whenever it likes.
+ignored, and the run's log says so. Runs that GitHub doesn't give an OIDC token to, even with
+`id-token: write`, still use the key: possibly Dependabot's (see
+[Reviewing Dependabot pull requests](dependabot.md)) and fork pull requests'. Remove the key once
+the log of each kind of run your repository reviews says it used workload identity federation.
 
 ## Choosing the model
 
