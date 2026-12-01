@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests the jq scripts the action runs on the findings record and the review's comments:
-# findings-markers.jq, findings-summary-markers.jq, findings-reconcile.jq,
-# findings-review-result.jq and findings-review-header.jq. Needs only jq: no network, token or
+# findings-context-fields.jq, findings-assemble.jq, findings-markers.jq,
+# findings-summary-markers.jq, findings-reconcile.jq, findings-review-result.jq and
+# findings-review-header.jq. Needs only jq: no network, token or
 # GitHub. The Findings schema workflow runs it on every pull request that changes them; run it
 # yourself after changing any of them, and add a case for anything new.
 #
@@ -30,6 +31,19 @@ check() {
 
 comment() { jq -nc --arg b "$1" '{id: 1, body: $b}'; }
 sha=3f1c2b7e9a4d5c6b8e0f1a2b3c4d5e6f7a8b9c0d
+
+# findings-context-fields.jq and findings-assemble.jq: what the model returns for
+# valid-findings.json is that record without the GitHub context's fields, and assembles back to it.
+model=$(jq 'del(.schema_version, .repo, .pr, .head_sha, .base_sha, .review_run_id) | .findings |= map(del(.head_sha))' "$rec")
+sets() { jq "$1" <<< "$model" | jq -e -f "$here/findings-context-fields.jq" > /dev/null && echo refused || echo accepted; }
+check "context fields: the model's record is accepted" accepted "$(sets .)"
+for field in schema_version repo pr head_sha base_sha review_run_id; do
+  check "context fields: refused when the model sets $field" refused "$(sets ".$field = 1")"
+done
+check "context fields: refused when the model sets a finding's head_sha" refused "$(sets '.findings[0].head_sha = "x"')"
+got=$(jq --arg repo redbubble/example-service --argjson pr 412 --arg sha "$(jq -r .head_sha "$rec")" \
+  --arg base "$(jq -r .base_sha "$rec")" --argjson run 18234567890 -f "$here/findings-assemble.jq" <<< "$model")
+check "assemble: the model's record assembles to valid-findings.json" "$(jq -c . "$rec")" "$(jq -c . <<< "$got")"
 
 # findings-markers.jq: a known ID becomes the full marker; an unknown one stays.
 got=$(comment $'Finding.\n\n[//]: # (claude-finding F3)\n\n[//]: # (claude-finding F9)' \

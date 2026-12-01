@@ -443,8 +443,10 @@ runs:
           - The record holds every new finding you post this run, inline or under "Additional
             findings", and nothing else: not earlier runs' findings, not those the findings
             limit leaves out, and not findings that don't name a file in this repository (one
-            about another repository's file, or about something missing, such as a CODEOWNERS
-            file). Number them F1, F2 and so on, in the order you post them.
+            about another repository's file, or about a file that doesn't exist, such as a
+            missing CODEOWNERS file). A finding about something missing from a file in this
+            repository, such as a test or a setting, is in it. Number them F1, F2 and so on, in
+            the order you post them.
           - Classify each one:
             - label, the one you post it with: 🔴 Important is `important`; 🟣 Pre-existing is
               `pre_existing`; 🟡 Nit is `nit`; 🟡 Articore convention is `convention`.
@@ -519,15 +521,11 @@ runs:
           reason="The review returned no findings record (review step: $REVIEW_OUTCOME)."
         elif ! jq -e 'type == "object"' "$file" > /dev/null 2>&1; then
           reason="The review's findings record isn't a JSON object."
-        elif jq -e 'has("schema_version") or has("repo") or has("pr") or has("head_sha") or has("base_sha")
-            or has("review_run_id") or any(.findings[]?; type == "object" and has("head_sha"))' "$file" > /dev/null 2>&1; then
+        elif jq -e -f "$GITHUB_ACTION_PATH/scripts/findings-context-fields.jq" "$file" > /dev/null 2>&1; then
           reason="The review's findings record sets fields that only the GitHub context sets."
         else
-          # Each finding's head_sha goes first, so the record reads the same in every finding.
           jq --arg repo "$GITHUB_REPOSITORY" --argjson pr "$PR" --arg sha "$HEAD_SHA" --arg base "$BASE_SHA" \
-            --argjson run "$GITHUB_RUN_ID" \
-            '{schema_version: 1, repo: $repo, pr: $pr, head_sha: $sha, base_sha: $base, review_run_id: $run} + .
-              | if (.findings | type) == "array" then .findings |= map(if type == "object" then {id, head_sha: $sha} + . else . end) else . end' \
+            --argjson run "$GITHUB_RUN_ID" -f "$GITHUB_ACTION_PATH/scripts/findings-assemble.jq" \
             "$file" > "$dir/assembled.json"
           mv "$dir/assembled.json" "$file"
           venv=$RUNNER_TEMP/findings-venv

@@ -165,7 +165,8 @@ Schema draft 2020-12), with [examples](schemas/examples/). In short:
 - `findings`: one entry per new finding posted this run, inline or under "Additional findings",
   in posting order. Empty for a review with none. Earlier runs' findings, those the findings
   limit left out, and findings that don't name a file in this repository (about another
-  repository's file, or about something missing) aren't in it. Each has:
+  repository's file, or about a file that doesn't exist) aren't in it. A finding about something
+  missing from a file in this repository is. Each has:
   - `id` (`F1`, `F2`, … unique within the run) and `head_sha`, the record's, repeated so each
     finding stands on its own. It comes from the GitHub context too.
   - `label` (`important`, `pre_existing`, `nit`, `convention`), `category` (`security`, `bug`,
