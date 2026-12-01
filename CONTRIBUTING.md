@@ -17,6 +17,7 @@
 | `scripts/test-config-isolation.sh` | Tests that the review's Claude Code runs no hooks and starts no MCP servers from the checkout's `.claude/` or `.mcp.json`, with the flags in `action.yml`. Needs Claude Code, but no login or network. |
 | `schemas/findings.v1.schema.json`, `schemas/examples/` | The findings record's contract, with valid and invalid examples (see [Findings record](README.md#findings-record)). |
 | `scripts/findings-model-schema.jq` | Cuts the schema down to the part the model fills, for `--json-schema`. |
+| `scripts/findings-markers.jq` | Replaces the finding placeholders in inline comments with the full markers, from the validated record. |
 | `scripts/validate-findings.py`, `scripts/findings-requirements.txt` | Validates a findings record, on pinned versions. Used by the action and by `.github/workflows/findings-schema.yml`. |
 | `scripts/git-in-docker.sh` | `git` inside the container: refuses `--output`, `--no-index` and paths outside the repository, so git can't write files or read others. |
 

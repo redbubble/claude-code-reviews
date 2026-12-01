@@ -27,6 +27,9 @@ after the last step, usually 2 to 4 seconds. GitHub bills each job in whole minu
 so `billed_minutes` adds 3 seconds to the total before rounding up. It's a minute short for a job
 that ends within a few seconds of a minute, and right for the rest.
 
+A review that finishes without its [findings record](../README.md#findings-record) counts as
+`outcome:success`: the job passes, and only the record is missing.
+
 A review that fails after Claude returns a result, such as running out of turns, still sends its
 cost, time and tokens, tagged `outcome:failure`. Runs cancelled during the review, or that fail
 before Claude returns a result, send no cost, though Anthropic still charges for them. For the

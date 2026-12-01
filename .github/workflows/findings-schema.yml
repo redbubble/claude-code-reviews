@@ -59,6 +59,17 @@ jobs:
           done
           exit "$failed"
 
+      - name: Check the marker replacement
+        run: |
+          body=$'Finding.\n\n[//]: # (claude-finding F2)\n\n[//]: # (claude-finding F9)'
+          want=$'Finding.\n\n<!-- claude-finding id=F2 sev=medium cat=tests sha=abc -->\n\n[//]: # (claude-finding F9)'
+          got=$(jq -nc --arg b "$body" '{id: 1, body: $b}' \
+            | jq -r --slurpfile rec schemas/examples/valid-findings.json --arg sha abc -f scripts/findings-markers.jq)
+          if [ "$got" != "$want" ]; then
+            printf '::error::scripts/findings-markers.jq gave:\n%s\n' "$got"
+            exit 1
+          fi
+
       - name: Check the schema the model fills
         run: |
           jq -c -f scripts/findings-model-schema.jq schemas/findings.v1.schema.json > "$RUNNER_TEMP/model.json"
