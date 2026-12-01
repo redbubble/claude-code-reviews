@@ -64,6 +64,38 @@ echo "$(git --version)"
 expect "without the review step's env, git runs the planted config's command (the test can see an attack)" \
   "$(run_git)" ran
 expect "with ${env_vars[*]//$tmp/<tmp>}, it doesn't" "$(run_git "${env_vars[@]}")" "didn't run"
+
+# GIT_DIR and GIT_WORK_TREE alone stop git finding planted/, so the GIT_CONFIG_* settings are
+# checked without them too: all together, then safe.bareRepository and core.fsmonitor each on
+# its own, as either should stop the attack by itself. git ls-files runs no hooks, so
+# core.hooksPath is only checked for its value.
+config_vars=()
+for var in "${env_vars[@]}"; do
+  [[ $var == GIT_CONFIG_* ]] && config_vars+=("$var")
+done
+expect "with only the GIT_CONFIG_* settings, it doesn't" "$(run_git "${config_vars[@]}")" "didn't run"
+# The value of the GIT_CONFIG_* setting named $1, or nothing.
+config_value() {
+  local var index
+  for var in "${config_vars[@]}"; do
+    if [ "${var#GIT_CONFIG_KEY_*=}" = "$1" ]; then
+      index=${var%%=*}
+      index=${index#GIT_CONFIG_KEY_}
+      printf '%s\n' "${config_vars[@]}" | sed -n "s/^GIT_CONFIG_VALUE_$index=//p"
+      return
+    fi
+  done
+}
+for setting in safe.bareRepository=explicit core.fsmonitor=false core.hooksPath=/dev/null; do
+  key=${setting%%=*} value=${setting#*=}
+  if [ "$(config_value "$key")" != "$value" ]; then
+    echo "FAIL: the review step in action.yml doesn't set $key to $value with GIT_CONFIG_*"
+    failed=1
+  elif [ "$key" != core.hooksPath ]; then
+    expect "with only $key=$value, it doesn't" \
+      "$(run_git GIT_CONFIG_COUNT=1 "GIT_CONFIG_KEY_0=$key" "GIT_CONFIG_VALUE_0=$value")" "didn't run"
+  fi
+done
 # And git still lists the checkout's files from its top.
 listed=$(cd "$workspace" && env "${env_vars[@]}" GIT_CONFIG_GLOBAL=/dev/null git ls-files 2>&1)
 expect "with the review step's env, git still lists the checkout" "$([ "$listed" = file ] && echo ran || echo "didn't run")" ran
