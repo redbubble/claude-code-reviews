@@ -108,12 +108,17 @@
   in the checkout is the pull request's, and git takes one holding `HEAD`, `objects/`, `refs/` and
   a `config` as the repository when it runs there. That `config` can name commands git runs, such
   as `core.fsmonitor`, which runs whenever git reads the index, as `git ls-files` does, with the
-  job's secrets. Claude can `cd` into such a directory and run the allowed `git ls-files`, so the
-  review step sets `GIT_DIR` and `GIT_WORK_TREE` to the checkout, which stops git searching from
-  where it starts, and passes `safe.bareRepository=explicit`, `core.fsmonitor=false` and
-  `core.hooksPath=/dev/null` with `GIT_CONFIG_*`, which win over any repository config.
-  `scripts/test-git-isolation.sh` checks them with git alone: run it after changing that step's
-  `env`.
+  job's secrets. Claude can `cd` into such a directory and run the allowed `git ls-files`. Two
+  layers stop this:
+  - claude-code-action, since v1.0.286, writes `safe.bareRepository=explicit` to the global git
+    config, and `core.fsmonitor=false` to the checkout's, before it starts Claude
+    (`prepareGitForSession` in `src/github/operations/session-guard.ts`). Before merging a
+    claude-code-action update, check that it still does.
+  - The review step, whatever claude-code-action's version, sets `GIT_DIR` and `GIT_WORK_TREE`
+    to the checkout, which stops git searching from where it starts. It also passes
+    `safe.bareRepository=explicit`, `core.fsmonitor=false` and `core.hooksPath=/dev/null` with
+    `GIT_CONFIG_*`, which win over any repository config. `scripts/test-git-isolation.sh` checks
+    them with git alone: run it after changing that step's `env`.
 - **A skip or review only passes the commit it looked at.** The check is reported on the commit
   the pull request event names, but the action reads the pull request from GitHub when it runs,
   and a re-run replays an old event. So if the PR's head is no longer that commit, the job fails:
