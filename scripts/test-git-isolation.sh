@@ -6,8 +6,10 @@
 #
 # It makes a repository holding a directory shaped like a git directory, whose config sets
 # core.fsmonitor to a command that touches a marker file, then runs git ls-files from inside that
-# directory twice: once as it is, to show the marker works, and once with the GIT_* variables from
-# the review step's env, which must leave no marker. Needs only git.
+# directory: once as it is, to show the marker works, then with the review step's GIT_* variables,
+# with only its GIT_CONFIG_* ones, and with safe.bareRepository and core.fsmonitor each on its own,
+# none of which may leave a marker. It also checks the GIT_CONFIG_* values git uses, and that git
+# still lists the checkout. Needs only git.
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

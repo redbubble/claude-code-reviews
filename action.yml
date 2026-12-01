@@ -163,7 +163,7 @@ runs:
           read -r draft changed_files commit_count base_ref author_type author head_sha <<<"$pr_state"
           [ "$head_sha" = "$HEAD_SHA" ] && break
           if [ "$attempt" = 4 ]; then
-            echo "::error::Pull request #$PR's head is $head_sha, not $HEAD_SHA as in this run's event, so this run can't pass $HEAD_SHA on what the pull request holds now. If $HEAD_SHA is the pull request's head on GitHub, GitHub was slow to show it: re-run this job. Otherwise $head_sha is reviewed by the run its push starts, or by removing the review label and adding it again"
+            echo "::error::Pull request #$PR's head is $head_sha, not $HEAD_SHA as in this run's event, so this run can't pass $HEAD_SHA on what the pull request holds now. If $HEAD_SHA is the pull request's head on GitHub, GitHub was slow to show it: re-run this job. Otherwise $head_sha is reviewed by the run its push starts, or by removing the review label and adding it again. If $head_sha's message has [skip ci], neither starts a run: push another commit without it"
             exit 1
           fi
           sleep 5
