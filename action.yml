@@ -253,13 +253,13 @@ runs:
 
         echo run=true >> "$GITHUB_OUTPUT"
 
-    # The pull request. No persisted credentials: Claude works in this folder, and git doesn't need
-    # them here. claude-code-action sets its own for origin.
+    # The pull request. Keep checkout's persisted credentials: claude-code-action fetches the PR
+    # head over origin with them, before it replaces them with its own. Claude can't read either:
+    # see the Read denies in the review step.
     - if: steps.scope.outputs.run == 'true'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 1
-        persist-credentials: false
 
     # Read-only tokens from the review GitHub App, one per organisation. The app is identified by its
     # client ID (not secret), which create-github-app-token prefers to the deprecated app ID.

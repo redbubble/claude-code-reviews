@@ -93,13 +93,14 @@
   that passes Claude's input to `gh api -F`, which reads a value starting with `@` as a file. The
   inline-comment tool posts any text. The GitHub tokens in the job expire when it ends, so a leak
   of one lasts for the rest of the job at most. That's why `contents: write` is opt-in.
-- **Claude can't read the tokens on disk either.** The pull request is checked out with
-  `persist-credentials: false`, but claude-code-action then puts `github_token` in `origin`'s URL
-  in `.git/config` (`src/github/operations/git-config.ts`), so `action.yml` denies `Read` in the
-  checkout's `.git/`. It also denies `Read` in the runner's temp directory, which holds
-  claude-code-action's token files and the files earlier steps wrote their outputs to, such as
-  the Atlassian token. Before merging a claude-code-action update, check where it puts
-  credentials, and deny `Read` there.
+- **Claude can't read the tokens on disk either.** The pull request's checkout keeps its
+  credentials: claude-code-action fetches the PR head with them before it sets up its own. It
+  then removes checkout's auth header and puts `github_token` in `origin`'s URL in `.git/config`
+  (`src/github/operations/git-config.ts`), so `action.yml` denies `Read` in the checkout's
+  `.git/`. It also denies `Read` in the runner's temp directory, which holds checkout's
+  credentials file, claude-code-action's token files and the files earlier steps wrote their
+  outputs to, such as the Atlassian token. Before merging a claude-code-action update, check
+  where it puts credentials, and deny `Read` there.
 - **git ignores directories in the pull request that look like a git directory.** Every directory
   in the checkout is the pull request's, and git takes one holding `HEAD`, `objects/`, `refs/` and
   a `config` as the repository when it runs there. That `config` can name commands git runs, such
