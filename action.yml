@@ -146,11 +146,15 @@ runs:
           exit 1
         fi
         pr_state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
-          --jq '"\(.draft) \(.changed_files) \(.commits) \(.base.ref) \(.user.type) \(.user.login)"') || {
+          --jq '"\(.draft) \(.changed_files) \(.commits) \(.base.ref) \(.user.type) \(.user.login) \(.head.sha)"') || {
           echo "::error::Couldn't read pull request #$PR"
           exit 1
         }
-        read -r draft changed_files commit_count base_ref author_type author <<<"$pr_state"
+        read -r draft changed_files commit_count base_ref author_type author head_sha <<<"$pr_state"
+        # The head as it is now, for the findings record and markers: a re-run replays the event,
+        # whose head may be older than the commit the review comments land on. A login can't
+        # hold a space, so it's safe as the last field.
+        [[ $head_sha =~ ^[0-9a-f]{40}$ ]] && echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
         # For the metrics: bot or human, and which bot, without the [bot] suffix. A human's login
         # isn't sent: it would put a name on the cost, and add a tag value per person.
         if [ "$author_type" = Bot ]; then
@@ -410,7 +414,7 @@ runs:
         prompt: |
           REPO: ${{ github.repository }}
           PR NUMBER: ${{ github.event.pull_request.number }}
-          HEAD SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD SHA: ${{ steps.scope.outputs.head_sha }}
           MAX FINDINGS: ${{ inputs.max-findings || 'not set' }}
 
           You are a code review specialist running in CI for an Articore repository.
@@ -430,8 +434,9 @@ runs:
 
           - The record holds every new finding you post this run, inline or under "Additional
             findings", and nothing else: not earlier runs' findings, not those the findings
-            limit leaves out, and not findings about a file in another repository. Number them
-            F1, F2 and so on, in the order you post them.
+            limit leaves out, and not findings that don't name a file and line in this repository
+            (one about another repository's file, or about something missing, such as a
+            CODEOWNERS file). Number them F1, F2 and so on, in the order you post them.
           - Classify each one:
             - severity: 🔴 Important is `major`; 🟣 Pre-existing is `medium`; 🟡 Nit is `medium`
               when it is about behaviour (a wrong result, error handling, security, performance,
@@ -479,7 +484,7 @@ runs:
         REVIEW_OUTCOME: ${{ steps.review.outcome }}
         HAS_SCHEMA: ${{ steps.findings-schema.outputs.schema != '' }}
         PR: ${{ github.event.pull_request.number }}
-        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        HEAD_SHA: ${{ steps.scope.outputs.head_sha }}
       run: |
         dir=$RUNNER_TEMP/claude-review-findings
         rm -rf "$dir"
@@ -502,7 +507,7 @@ runs:
           mv "$dir/assembled.json" "$file"
           venv=$RUNNER_TEMP/findings-venv
           if ! (cd "$RUNNER_TEMP" && python3 -m venv "$venv" && "$venv/bin/pip" install --quiet --isolated \
-              --disable-pip-version-check --no-deps --only-binary :all: \
+              --disable-pip-version-check --no-deps --only-binary :all: --require-hashes \
               -r "$GITHUB_ACTION_PATH/scripts/findings-requirements.txt") > "$RUNNER_TEMP/findings-install.log" 2>&1; then
             reason="Couldn't install the schema validator, which needs Python 3.11 or later and PyPI: $(tail -n 1 "$RUNNER_TEMP/findings-install.log")"
           elif errors=$(cd "$RUNNER_TEMP" && "$venv/bin/python" -I "$GITHUB_ACTION_PATH/scripts/validate-findings.py" \
@@ -560,7 +565,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         PR: ${{ github.event.pull_request.number }}
-        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        HEAD_SHA: ${{ steps.scope.outputs.head_sha }}
         JOB_START: ${{ steps.start.outputs.epoch }}
       run: |
         record=$RUNNER_TEMP/claude-review-findings/findings.json

@@ -36,7 +36,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --isolated --disable-pip-version-check \
-            --no-deps --only-binary :all: -r scripts/findings-requirements.txt
+            --no-deps --only-binary :all: --require-hashes -r scripts/findings-requirements.txt
 
       - name: Validate the examples
         run: |

@@ -1,4 +1,5 @@
-# Proposes updates to the actions action.yml pins by commit SHA, as pull requests a code owner
+# Proposes updates to the actions action.yml pins by commit SHA, and to the findings validator's
+# Python packages (scripts/findings-requirements.txt, pinned by hash), as pull requests a code owner
 # reviews. See the comment at the top of action.yml for what to check.
 version: 2
 updates:
@@ -8,4 +9,11 @@ updates:
       interval: weekly
     groups:
       actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: weekly
+    groups:
+      findings-validator:
         patterns: ["*"]

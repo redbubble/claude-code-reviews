@@ -158,12 +158,13 @@ take the newest.
 Schema draft 2020-12), with [examples](schemas/examples/). In short:
 
 - `schema_version` (`1`), `repo` (`owner/name`), `pr`, `head_sha` (the pull request's head
-  commit when the run started) and `review_run_id` (`github.run_id`). These come from the GitHub
+  commit, read from GitHub when the run starts, so a re-run has the current one) and `review_run_id` (`github.run_id`). These come from the GitHub
   context, never from the model.
 - `summary`: the verdict in plain words.
 - `findings`: one entry per new finding posted this run, inline or under "Additional findings",
   in posting order. Empty for a review with none. Earlier runs' findings, those the findings
-  limit left out, and findings about a file in another repository aren't in it. Each has `id` (`F1`, `F2`, … unique within the run), `severity`
+  limit left out, and findings that don't name a file and line in this repository (about
+  another repository's file, or about something missing) aren't in it. Each has `id` (`F1`, `F2`, … unique within the run), `severity`
   (`major`, `medium`, `low`), `category` (`security`, `bug`, `performance`, `reliability`,
   `maintainability`, `style`, `docs`, `tests`), `file`, `lines` (`[start, end]`), `title`,
   `rationale`, `suggested_fix`, `fixable` (true only for a local, mechanical, low-risk fix) and

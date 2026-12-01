@@ -16,6 +16,12 @@
   claude-code-action, check which tools its tag mode adds (`src/modes/tag/index.ts`) against
   `--disallowedTools` in `action.yml`: tag mode once added `git diff` and `git log`, which write
   files with `--output`.
+- **So are `actions/upload-artifact` and the findings validator's Python packages.** The
+  validator runs after the review, in the same job, so it could read the job's secrets from the
+  runner's memory. `scripts/findings-requirements.txt` pins each package with the sha256 of every
+  wheel of its version, and pip installs with `--require-hashes` and `--no-deps`, so a wheel
+  uploaded to the release later, or a new dependency, is refused. Dependabot proposes updates for
+  these too.
 - **The app's private key is the sensitive part.** Anyone holding it can read every repository in
   both organisations. Org secrets are readable by any workflow in a repository that can access
   them, including a `pull_request` workflow on a branch someone just pushed. Limit
