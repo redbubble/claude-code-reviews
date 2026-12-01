@@ -1,8 +1,7 @@
 {
   "schema_version": 1,
   "repo": "redbubble/example-service",
-  "pr": "412",
+  "pr": 412,
   "summary": "No blocking findings.",
-  "findings": [],
-  "reviewer": "claude"
+  "findings": []
 }

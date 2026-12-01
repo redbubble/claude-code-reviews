@@ -35,7 +35,7 @@
       "type": "string"
     },
     "findings": {
-      "description": "Every new finding posted this run, inline or in the summary. Empty for a review with none.",
+      "description": "Every new finding posted this run, inline or in the summary, that names a file and line in this repository. Empty for a review with none.",
       "type": "array",
       "items": {
         "type": "object",
