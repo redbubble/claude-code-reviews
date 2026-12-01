@@ -14,8 +14,12 @@ author: Articore
 
 inputs:
   anthropic-api-key:
-    description: Anthropic API key.
-    required: true
+    description: >-
+      Anthropic API key. Only used when the calling job can't request a GitHub OIDC token: with
+      id-token: write in its permissions, the review uses workload identity federation instead,
+      and ignores this. Without either, the review fails.
+    required: false
+    default: ''
   app-private-key:
     description: >-
       Private key of the review GitHub App (claude-code-review-org-reader), for read-only tokens
@@ -291,16 +295,34 @@ runs:
     # The model goes into claude_args, which the action splits shell-style, so a value with spaces
     # would add flags such as --allowedTools. Allow a single model ID only. max-findings goes into
     # the prompt, so allow a number only.
-    - if: steps.scope.outputs.run == 'true'
+    #
+    # Then the Claude API credential. Workload identity federation when the calling job has
+    # id-token: write, which sets ACTIONS_ID_TOKEN_REQUEST_URL: claude-code-action exchanges the
+    # job's GitHub OIDC token for a short-lived Claude API token. Otherwise the anthropic-api-key
+    # input. Only one is passed on, so it's clear which a review used.
+    - id: auth
+      if: steps.scope.outputs.run == 'true'
       shell: bash
       env:
         MODEL: ${{ inputs.model }}
         MAX_FINDINGS: ${{ inputs.max-findings }}
+        HAS_API_KEY: ${{ inputs.anthropic-api-key != '' }}
       run: |
         re='^[A-Za-z0-9][][A-Za-z0-9._:/@-]*$'
         [[ $MODEL =~ $re ]] || { echo "::error::model isn't a single model ID"; exit 1; }
         if [ -n "$MAX_FINDINGS" ] && ! [[ $MAX_FINDINGS =~ ^[1-9][0-9]{0,2}$ ]]; then
           echo "::error::max-findings isn't a number from 1 to 999"
+          exit 1
+        fi
+
+        if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          echo "::notice::Authenticating to the Claude API with workload identity federation"
+          echo method=federation >> "$GITHUB_OUTPUT"
+        elif [ "$HAS_API_KEY" = true ]; then
+          echo "::notice::Authenticating to the Claude API with anthropic-api-key. Add id-token: write to the job's permissions to use workload identity federation instead."
+          echo method=api-key >> "$GITHUB_OUTPUT"
+        else
+          echo "::error::No Claude API credential: add id-token: write to the job's permissions, for workload identity federation"
           exit 1
         fi
 
@@ -335,7 +357,14 @@ runs:
         TP_READ_TOKEN: ${{ steps.tp-token.outputs.token }}
         ATLASSIAN_READ_TOKEN: ${{ steps.atlassian-token.outputs.token }}
       with:
-        anthropic_api_key: ${{ inputs.anthropic-api-key }}
+        # Workload identity federation: Articore's Anthropic organisation, workspace, federation
+        # rule and service account. Identifiers, not secrets: the rule only accepts GitHub OIDC
+        # tokens from the redbubble and teepublic organisations, so they're of no use elsewhere.
+        anthropic_api_key: ${{ steps.auth.outputs.method == 'api-key' && inputs.anthropic-api-key || '' }}
+        anthropic_organization_id: ${{ steps.auth.outputs.method == 'federation' && 'cd77c721-68c8-4af6-95ea-1649e0ee6407' || '' }}
+        anthropic_workspace_id: ${{ steps.auth.outputs.method == 'federation' && 'wrkspc_01NkFzqwiDaWoTXwaDQKLP5t' || '' }}
+        anthropic_federation_rule_id: ${{ steps.auth.outputs.method == 'federation' && 'fdrl_01YPDAcWfudS3NZWZ8xtWQ2m' || '' }}
+        anthropic_service_account_id: ${{ steps.auth.outputs.method == 'federation' && 'svac_01C5Btwg3gGAxRJXHoX9N73e' || '' }}
         github_token: ${{ inputs.github-token }}
         track_progress: true
         classify_inline_comments: true

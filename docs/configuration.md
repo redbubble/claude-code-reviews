@@ -65,6 +65,32 @@ so you see how they behave on your code before merging. To go back to following 
 remove `rules-ref`. A pinned repository gets no rule changes until it updates, fixes included,
 and nothing tells it a newer version exists.
 
+## Workload identity federation
+
+The review authenticates to the Claude API with
+[workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation)
+whenever the job has `id-token: write`: claude-code-action exchanges the job's GitHub OIDC token
+for a short-lived Claude API token, so there's no long-lived key to leak or rotate. To switch, add
+it to the workflow's `permissions:` and remove `anthropic-api-key`:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+  id-token: write
+```
+
+That's all: the Anthropic organisation, workspace, federation rule and service account are set in
+`action.yml`. They're identifiers, not secrets. The rule only accepts OIDC tokens from the
+redbubble and teepublic organisations. `id-token: write` lets the job request an OIDC token; it
+gives no access to the repository. With the
+[reusable workflow](#the-reusable-workflow-redbubble-only), add it to the calling workflow's
+permissions.
+
+Without `id-token: write`, the review uses `anthropic-api-key` as before. With it, the key is
+ignored, so a repository can remove it whenever it likes.
+
 ## Choosing the model
 
 The review uses `claude-opus-5-5`. To use another model, add `model` with a model ID:

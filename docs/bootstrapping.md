@@ -45,7 +45,7 @@ New organization secret*:
 | Name | Value |
 | --- | --- |
 | `REVIEW_APP_PRIVATE_KEY` | The whole contents of the `.pem` file, including the `BEGIN`/`END` lines |
-| `ANTHROPIC_API_KEY` | Anthropic API key |
+| `ANTHROPIC_API_KEY` | Anthropic API key. Not needed by repositories that use [workload identity federation](configuration.md#workload-identity-federation). |
 | `DATADOG_API_KEY` | Datadog API key for the review's metrics, used only for them. Optional. |
 
 For *Repository access*, choose the repositories that use the review (or all private

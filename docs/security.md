@@ -60,6 +60,15 @@
   MCP server each leave a marker file, with no login or network: run it after changing
   `claude_args`, and before merging a claude-code-action update, with the Claude Code version
   that update installs.
+- **Workload identity federation removes the long-lived API key.** With it, the job holds a
+  short-lived Claude API token instead, and `id-token: write` lets any step in the job request a
+  GitHub OIDC token for the repository. Claude can't read either: the same `/proc` and `--jq`
+  limits below cover the OIDC request token in its environment. The IDs in `action.yml` are
+  public, but only a GitHub OIDC token the federation rule accepts gets a Claude API token. Since
+  the rule accepts the whole of redbubble and teepublic, anyone who can run a workflow in a
+  repository there can use the review's service account, which the API key secret limited to the
+  repositories given access to it. To narrow that, add conditions to the rule in the Anthropic
+  Console, such as `repository_visibility` being `private`.
 - **Claude can't read its environment, where the API key and tokens are.** `action.yml` denies
   `Read` under `/proc`, which also covers `Glob`, `Grep` and symlinks to it, and `gh` and `gh-read`
   refuse a `--jq` program that reads the environment. Keep it that way for any tool you add: a
