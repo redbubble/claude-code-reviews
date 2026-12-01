@@ -64,11 +64,12 @@
   short-lived Claude API token instead, and `id-token: write` lets any step in the job request a
   GitHub OIDC token for the repository. Claude can't read either: the same `/proc` and `--jq`
   limits below cover the OIDC request token in its environment. The IDs in `action.yml` are
-  public, but only a GitHub OIDC token the federation rule accepts gets a Claude API token. Since
-  the rule accepts the whole of redbubble and teepublic, anyone who can run a workflow in a
-  repository there can use the review's service account, which the API key secret limited to the
-  repositories given access to it. To narrow that, add conditions to the rule in the Anthropic
-  Console, such as `repository_visibility` being `private`.
+  public, but only a GitHub OIDC token the federation rule accepts gets a Claude API token, and
+  the rule accepts redbubble and teepublic only: the same reach as the org-wide API key secret.
+  One difference: the secret is only available to private repositories, while the rule, unless
+  it checks `repository_visibility`, also accepts a public repository's workflows. Pull requests
+  from forks can't request an OIDC token, so that's limited to people with write access to a
+  public repository in either organisation.
 - **Claude can't read its environment, where the API key and tokens are.** `action.yml` denies
   `Read` under `/proc`, which also covers `Glob`, `Grep` and symlinks to it, and `gh` and `gh-read`
   refuse a `--jq` program that reads the environment. Keep it that way for any tool you add: a
