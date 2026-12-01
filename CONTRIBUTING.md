@@ -21,6 +21,7 @@
 | `scripts/findings-reconcile.jq` | Checks the record against the placeholders in the inline comments: missing and extra ones. |
 | `scripts/findings-summary-markers.jq` | Adds the markers of the findings in the summary to the end of the summary comment. |
 | `scripts/findings-review-result.jq`, `scripts/findings-review-header.jq` | Tell a review that only lacks its findings record from one that failed, and correct the summary's header for it. They depend on claude-code-action's result strings and wording. |
+| `scripts/findings-ajv/` | Compiles the model's schema with Ajv in strict mode, as the Claude Code CLI does, on an Ajv pinned by its lockfile. Run by the Findings schema workflow. |
 | `scripts/test-findings.sh`, `scripts/findings-fixtures/` | Tests the `findings-*.jq` scripts, with only `jq`. Run by the Findings schema workflow. |
 | `scripts/validate-findings.py`, `scripts/findings-requirements.txt` | Validates a findings record, on pinned versions. Used by the action and by `.github/workflows/findings-schema.yml`. |
 | `scripts/git-in-docker.sh` | `git` inside the container: refuses `--output`, `--no-index` and paths outside the repository, so git can't write files or read others. |

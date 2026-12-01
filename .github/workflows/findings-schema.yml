@@ -14,6 +14,7 @@ on:
       - scripts/validate-findings.py
       - scripts/test-findings.sh
       - scripts/findings-fixtures/**
+      - scripts/findings-ajv/**
       - .github/workflows/findings-schema.yml
   push:
     branches: [master]
@@ -23,6 +24,7 @@ on:
       - scripts/validate-findings.py
       - scripts/test-findings.sh
       - scripts/findings-fixtures/**
+      - scripts/findings-ajv/**
       - .github/workflows/findings-schema.yml
 
 permissions:
@@ -74,5 +76,5 @@ jobs:
             echo "::error::The model's schema has a single quote, which would break claude_args in action.yml"
             exit 1
           fi
-          cd "$RUNNER_TEMP"
-          npx --yes ajv-cli@5.0.0 compile --strict=true -s model.json
+          npm ci --prefix scripts/findings-ajv --ignore-scripts --no-audit --no-fund
+          node scripts/findings-ajv/compile.js "$RUNNER_TEMP/model.json"
