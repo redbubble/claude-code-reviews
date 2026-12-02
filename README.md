@@ -23,6 +23,7 @@ permissions:
   contents: read
   pull-requests: write
   issues: read
+  id-token: write
 
 jobs:
   claude-review:
@@ -34,7 +35,6 @@ jobs:
     steps:
       - uses: redbubble/claude-code-reviews@master
         with:
-          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
           atlassian-client-secret: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
           datadog-api-key: ${{ secrets.DATADOG_API_KEY }}
@@ -60,9 +60,12 @@ runs, see [Configuring the workflow](docs/configuration.md). Draft PRs aren't re
 they're marked ready, unless the run comes from a label being added (see
 [Reviewing only when asked](docs/configuration.md#reviewing-only-when-asked)).
 
-This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md). To authenticate
-to the Claude API without an API key secret, see
-[Workload identity federation](docs/configuration.md#workload-identity-federation).
+This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md). With
+`id-token: write`, the review authenticates to the Claude API with
+[workload identity federation](docs/configuration.md#workload-identity-federation), so there's no
+API key secret. Runs GitHub gives no OIDC token to, such as Dependabot's and fork pull requests',
+still need `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`: add it if your repository
+reviews those.
 
 ### Pull requests that aren't reviewed
 
