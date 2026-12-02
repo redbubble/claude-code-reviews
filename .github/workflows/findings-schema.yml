@@ -11,6 +11,7 @@ on:
     paths:
       - schemas/**
       - scripts/findings-*
+      - scripts/review-cost-*
       - scripts/validate-findings.py
       - scripts/test-findings.sh
       - scripts/findings-fixtures/**
@@ -21,6 +22,7 @@ on:
     paths:
       - schemas/**
       - scripts/findings-*
+      - scripts/review-cost-*
       - scripts/validate-findings.py
       - scripts/test-findings.sh
       - scripts/findings-fixtures/**

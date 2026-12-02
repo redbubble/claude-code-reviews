@@ -759,7 +759,8 @@ runs:
 
     # What the review cost, for the people who run it. The review can't know its own cost while it
     # writes, so this runs after it: it reads the result record of the run's execution file and adds
-    # one line to the end of this run's review comment, and to the job summary. The cost is the
+    # one line to the end of this run's review comment, and to the job summary, with the total of
+    # every review of the pull request so far when its comment is found. The cost is the
     # Claude Code CLI's estimate from token counts, close to the invoice but not it; the Anthropic
     # Console has the real figure per API key. A turn is one round trip of the model: it reads or
     # searches something, then decides what to do next. This never fails the job: without a record
@@ -781,7 +782,6 @@ runs:
         fi
         IFS=$'\t' read -r cost turns <<< "$stats"
         line=$(printf 'Review cost: about $%.2f (estimate) · %s turns' "$cost" "$turns")
-        echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
         # This run's review comment: claude-code-action's "View job" link in it points at this run,
         # whatever its header says (finished or error). A re-run keeps the run ID, so take the
@@ -789,16 +789,30 @@ runs:
         # not the line's text, says the line is already there: a review can quote "Review cost:".
         marker='<!-- claude-code-review-cost -->'
         run_link="($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
-        found=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate --slurp \
-          | jq -c --arg link "$run_link" 'add
+        comments="$RUNNER_TEMP/pr-comments.json"
+        gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate --slurp > "$comments" \
+          || echo '[]' > "$comments"
+        found=$(jq -c --arg link "$run_link" 'add // []
               | map(select(.user.login == "github-actions[bot]" or .user.login == "claude[bot]")
                 | select(.body | contains($link)))
-              | last | select(. != null) | {id, body}') || found=
+              | last | select(. != null) | {id, body}' "$comments") || found=
         if [ -z "$found" ]; then
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::No review comment from this run to add the cost line to"
           exit 0
         fi
         id=$(jq -r .id <<< "$found")
+
+        # The pull request's total so far: the cost lines of its earlier review comments
+        # (scripts/review-cost-earlier.jq) plus this run's. Numbers only, as above; when the
+        # earlier ones can't be read, the line goes without the total rather than show a wrong one.
+        earlier=$(jq --argjson id "$id" --arg marker "$marker" \
+          -f "$GITHUB_ACTION_PATH/scripts/review-cost-earlier.jq" "$comments" 2> /dev/null) || earlier=
+        if [[ "$earlier" =~ ^[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$ ]]; then
+          total=$(awk -v a="$earlier" -v b="$cost" 'BEGIN { printf "%.2f", a + b }')
+          line="$line · Total cost for this PR: about \$$total (estimate)"
+        fi
+        echo "$line" >> "$GITHUB_STEP_SUMMARY"
         body=$(jq -r .body <<< "$found")
         if [[ "$body" == *"$marker"* ]]; then
           echo "::notice::The review comment already has a cost line"
