@@ -75,12 +75,29 @@ and nothing tells it a newer version exists.
 
 ## Workload identity federation
 
-The review authenticates to the Claude API with
-[workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation)
-whenever the job has `id-token: write`: claude-code-action exchanges the job's GitHub OIDC token
-for a short-lived Claude API token, so there's no long-lived key to leak or rotate. To switch, add
-it to the workflow's `permissions:`, and remove `anthropic-api-key` once the logs show every kind
-of run uses federation (see below):
+By default, the review authenticates to the Claude API with
+[workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation):
+the workflow in [Usage](../README.md#usage) has `id-token: write`, and claude-code-action
+exchanges the job's GitHub OIDC token for a short-lived Claude API token. There's no long-lived key
+to leak or rotate, and no `ANTHROPIC_API_KEY` secret to pass.
+
+That's all the setup: the Anthropic organisation, workspace, federation rule and service account
+are set in `action.yml`. They're identifiers, not secrets. The rule only accepts OIDC tokens from
+the redbubble and teepublic organisations. `id-token: write` gives no access to the repository,
+but lets the job authenticate as the repository to anything that trusts its GitHub OIDC tokens,
+such as a cloud role. Claude never gets it: see [Security notes](security.md). With the
+[reusable workflow](#the-reusable-workflow-redbubble-only), it goes in the calling workflow's
+permissions.
+
+**An API key is still supported.** Pass `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`
+and the review uses it on runs that GitHub gives no OIDC token to: possibly Dependabot's (see
+[Reviewing Dependabot pull requests](dependabot.md)) and fork pull requests'. On every run that has
+one, the key is ignored, and the run's log says so. A repository that reviews those kinds of run
+keeps the key; one that doesn't can leave it out. Without `id-token: write`, the review uses the
+key on every run, and with neither the review fails.
+
+**A repository set up before federation** passes `anthropic-api-key` and has no
+`id-token: write`. To switch, add it to the workflow's `permissions:`:
 
 ```yaml
 permissions:
@@ -90,19 +107,8 @@ permissions:
   id-token: write
 ```
 
-That's all: the Anthropic organisation, workspace, federation rule and service account are set in
-`action.yml`. They're identifiers, not secrets. The rule only accepts OIDC tokens from the
-redbubble and teepublic organisations. `id-token: write` gives no access to the repository, but
-lets the job authenticate as the repository to anything that trusts its GitHub OIDC tokens, such
-as a cloud role. Claude never gets it: see [Security notes](security.md). With the
-[reusable workflow](#the-reusable-workflow-redbubble-only), add it to the calling workflow's
-permissions.
-
-Without `id-token: write`, the review uses `anthropic-api-key` as before. With it, the key is
-ignored, and the run's log says so. Runs that GitHub doesn't give an OIDC token to, even with
-`id-token: write`, still use the key: possibly Dependabot's (see
-[Reviewing Dependabot pull requests](dependabot.md)) and fork pull requests'. Remove the key once
-the log of each kind of run your repository reviews says it used workload identity federation.
+Then remove `anthropic-api-key` once the log of each kind of run your repository reviews says it
+used workload identity federation.
 
 ## Choosing the model
 
@@ -208,7 +214,7 @@ Before you switch:
 
   ```yaml
       secrets:
-        ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # only for runs with no OIDC token
         REVIEW_APP_PRIVATE_KEY: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
         ATLASSIAN_CLIENT_SECRET: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
         DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
