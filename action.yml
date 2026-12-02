@@ -60,6 +60,14 @@ inputs:
       metrics are sent. It never reaches Claude.
     required: false
     default: ''
+  allowed-bots:
+    description: >-
+      Comma-separated GitHub App bot logins whose pushes are reviewed, for example an App that
+      pushes fixes for earlier findings. claude-code-action otherwise refuses a run a bot started.
+      The default is the review's follow-up fixer App. Empty to review no bot's pushes. '*' isn't
+      allowed: it would let any App start a review.
+    required: false
+    default: claude-code-review-org-handler
   review-dependabot:
     description: >-
       true to review pull requests Dependabot opens, which are skipped by default. Dependabot's
@@ -316,7 +324,8 @@ runs:
 
     # The model goes into claude_args, which the action splits shell-style, so a value with spaces
     # would add flags such as --allowedTools. Allow a single model ID only. max-findings goes into
-    # the prompt, so allow a number only.
+    # the prompt, so allow a number only. allowed-bots goes to claude-code-action, where '*'
+    # would let any App start a review, so allow a list of logins only.
     #
     # Then the Claude API credential. Workload identity federation when the calling job has
     # id-token: write, which sets ACTIONS_ID_TOKEN_REQUEST_URL: claude-code-action exchanges the
@@ -328,12 +337,18 @@ runs:
       env:
         MODEL: ${{ inputs.model }}
         MAX_FINDINGS: ${{ inputs.max-findings }}
+        ALLOWED_BOTS: ${{ inputs.allowed-bots }}
         HAS_API_KEY: ${{ inputs.anthropic-api-key != '' }}
       run: |
         re='^[A-Za-z0-9][][A-Za-z0-9._:/@-]*$'
         [[ $MODEL =~ $re ]] || { echo "::error::model isn't a single model ID"; exit 1; }
         if [ -n "$MAX_FINDINGS" ] && ! [[ $MAX_FINDINGS =~ ^[1-9][0-9]{0,2}$ ]]; then
           echo "::error::max-findings isn't a number from 1 to 999"
+          exit 1
+        fi
+        bot='[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?'
+        if [ -n "$ALLOWED_BOTS" ] && ! [[ $ALLOWED_BOTS =~ ^$bot(,$bot)*$ ]]; then
+          echo "::error::allowed-bots isn't a comma-separated list of bot logins"
           exit 1
         fi
 
@@ -416,6 +431,7 @@ runs:
         anthropic_federation_rule_id: ${{ steps.auth.outputs.method == 'federation' && 'fdrl_01YPDAcWfudS3NZWZ8xtWQ2m' || '' }}
         anthropic_service_account_id: ${{ steps.auth.outputs.method == 'federation' && 'svac_01C5Btwg3gGAxRJXHoX9N73e' || '' }}
         github_token: ${{ inputs.github-token }}
+        allowed_bots: ${{ inputs.allowed-bots }}
         track_progress: true
         classify_inline_comments: true
         use_sticky_comment: false

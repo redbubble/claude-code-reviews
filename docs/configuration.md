@@ -136,6 +136,23 @@ but no more than that are posted, even when that leaves some Important ones out.
 up to v0.14 ignore it and cap Nits at 5 instead. For local reviews, set
 `CLAUDE_REVIEW_MAX_FINDINGS`.
 
+## Reviewing pushes from a bot
+
+claude-code-action refuses a run that a bot started, and a push from a GitHub App counts: its
+`synchronize` event names the App's bot as the actor, and re-running the job keeps that actor.
+The `allowed-bots` input lists the bot logins whose pushes are reviewed anyway. Its default is
+the review's follow-up fixer App, `claude-code-review-org-handler`, so a fix it pushes gets a
+fresh review, which hides the findings it fixed. To review no bot's pushes, set it empty:
+
+```yaml
+      - uses: redbubble/claude-code-reviews@master
+        with:
+          allowed-bots: ''
+          # ...the other inputs as in the README's Usage
+```
+
+`'*'` isn't accepted: it would let any App that can push to the repository start a review.
+
 ## Resolving or minimising earlier findings
 
 When a later push fixes an issue the review raised, the review closes its thread. How it closes it
