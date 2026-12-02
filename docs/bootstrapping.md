@@ -65,7 +65,7 @@ only send data to Datadog, not read it.
 If an organisation restricts which actions can run (*Settings → Actions → General*), allow
 `redbubble/claude-code-reviews`, `anthropics/claude-code-action`,
 `actions/create-github-app-token`, `actions/checkout` and `actions/upload-artifact` (for the
-[findings record](../README.md#findings-record)). Repositories using the
+[findings record](findings.md)). Repositories using the
 [reusable workflow](configuration.md#the-reusable-workflow-redbubble-only) also need
 `redbubble/claude-code-reviews/.github/workflows/review.yml` allowed.
 

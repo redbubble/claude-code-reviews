@@ -15,7 +15,7 @@ Articore's Datadog site, US1 (`api.datadoghq.com`).
 | `github.actions.claude_review.duration.claude` | distribution | Seconds Claude spent on the review |
 | `github.actions.claude_review.cost_usd` | distribution | The review's cost, the same estimate as the cost line |
 | `github.actions.claude_review.tokens` | count | Tokens, by `token_type`: `input`, `output`, `cache_write`, `cache_read` |
-| `github.actions.claude_review.findings.markers_missing` | count | Inline findings in the [findings record](../README.md#findings-record) whose inline comment has no placeholder |
+| `github.actions.claude_review.findings.markers_missing` | count | Inline findings in the [findings record](findings.md) whose inline comment has no placeholder |
 | `github.actions.claude_review.findings.markers_extra` | count | Placeholders in inline comments with no inline finding in the record |
 
 Every metric is tagged with `repo`, `model`, `trigger` (`auto`, `label` for a run from a label
@@ -29,7 +29,7 @@ after the last step, usually 2 to 4 seconds. GitHub bills each job in whole minu
 so `billed_minutes` adds 3 seconds to the total before rounding up. It's a minute short for a job
 that ends within a few seconds of a minute, and right for the rest.
 
-A review that finishes without its [findings record](../README.md#findings-record) counts as
+A review that finishes without its [findings record](findings.md) counts as
 `outcome:success`: the job passes, and only the record is missing. The two `findings.markers_*`
 counts are only sent when the record is valid and the review's comments could be read, so a run
 without them isn't a zero.

@@ -15,7 +15,7 @@
 | `scripts/review-in-docker.sh` | Runs inside the container: starts Claude on the review. |
 | `scripts/test-wrappers.sh` | Tests what `bin/gh`, `bin/gh-read`, `bin/gh-review-threads` and `scripts/git-in-docker.sh` refuse and allow, with a stub `gh`. |
 | `scripts/test-config-isolation.sh` | Tests that the review's Claude Code runs no hooks and starts no MCP servers from the checkout's `.claude/` or `.mcp.json`, with the flags in `action.yml`. Needs Claude Code, but no login or network. |
-| `schemas/findings.v1.schema.json`, `schemas/examples/` | The findings record's contract, with valid and invalid examples (see [Findings record](README.md#findings-record)). |
+| `schemas/findings.v1.schema.json`, `schemas/examples/` | The findings record's contract, with valid and invalid examples (see [Findings record](docs/findings.md)). |
 | `scripts/findings-model-schema.jq` | Cuts the schema down to the part the model fills, for `--json-schema`. |
 | `scripts/findings-context-fields.jq`, `scripts/findings-assemble.jq` | Refuse a record in which the model set the GitHub context's fields, and add them. |
 | `scripts/findings-markers.jq` | Replaces the finding placeholders in inline comments with the full markers, from the validated record. |
