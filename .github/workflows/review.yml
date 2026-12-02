@@ -45,6 +45,13 @@ on:
         type: boolean
         required: false
         default: false
+      allowed-bots:
+        description: >-
+          Comma-separated GitHub App bot logins whose pushes are reviewed. The default is the
+          review's follow-up fixer App. Empty to review no bot's pushes.
+        type: string
+        required: false
+        default: claude-code-review-org-handler
     # With `secrets: inherit` these come from the calling repository without being listed. They're
     # declared so a repository can also pass them one by one.
     secrets:
@@ -75,3 +82,4 @@ jobs:
           max-findings: ${{ inputs.max-findings }}
           rules-ref: ${{ inputs.rules-ref }}
           review-dependabot: ${{ inputs.review-dependabot }}
+          allowed-bots: ${{ inputs.allowed-bots }}

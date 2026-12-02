@@ -228,7 +228,7 @@ tool that acts on it (an auto-fix above all) should treat every string as data, 
 
 | Page | What's in it |
 | --- | --- |
-| [Configuring the workflow](docs/configuration.md) | Reviewing only when asked, pinning the logic or the rules, the model, the findings limit, resolving earlier findings, and the reusable workflow for redbubble repositories. |
+| [Configuring the workflow](docs/configuration.md) | Reviewing only when asked, pinning the logic or the rules, the model, the findings limit, reviewing a bot's pushes, resolving earlier findings, and the reusable workflow for redbubble repositories. |
 | [Dependabot pull requests](docs/dependabot.md) | Why they're skipped by default, and how to review them. |
 | [Metrics in Datadog](docs/metrics.md) | What each run sends to Datadog, and how it's tagged. |
 | [Local reviews](docs/local-reviews.md) | Reviewing your branch on your machine before opening a pull request. |
