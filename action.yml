@@ -346,8 +346,9 @@ runs:
           echo "::error::max-findings isn't a number from 1 to 999"
           exit 1
         fi
-        bot='[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?'
-        if [ -n "$ALLOWED_BOTS" ] && ! [[ $ALLOWED_BOTS =~ ^$bot(,$bot)*$ ]]; then
+        # claude-code-action trims each login, so spaces around the commas are allowed.
+        bot='[[:space:]]*[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?[[:space:]]*'
+        if [[ $ALLOWED_BOTS =~ [^[:space:]] ]] && ! [[ $ALLOWED_BOTS =~ ^$bot(,$bot)*$ ]]; then
           echo "::error::allowed-bots isn't a comma-separated list of bot logins"
           exit 1
         fi
