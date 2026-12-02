@@ -1,8 +1,8 @@
 #!/bin/bash
 # Tests the jq scripts the action runs on the findings record and the review's comments:
 # findings-context-fields.jq, findings-assemble.jq, findings-markers.jq,
-# findings-summary-markers.jq, findings-reconcile.jq, findings-review-result.jq and
-# findings-review-header.jq. Needs only jq: no network, token or
+# findings-summary-markers.jq, findings-reconcile.jq, findings-review-result.jq,
+# findings-review-header.jq and review-cost-earlier.jq. Needs only jq: no network, token or
 # GitHub. The Findings schema workflow runs it on every pull request that changes them; run it
 # yourself after changing any of them, and add a case for anything new.
 #
@@ -95,6 +95,24 @@ check "header: a finished review is unchanged" '**Claude finished @x'"'"'s task 
   "$(header '**Claude finished @x'"'"'s task in 2m** —— [View job](x)')"
 check "header: the words elsewhere in the body are unchanged" $'Intro\n**Claude encountered an error after 1m**' \
   "$(header $'Intro\n**Claude encountered an error after 1m**')"
+
+# review-cost-earlier.jq: the earlier review comments' cost lines, across pages, for the total.
+cm='<!-- claude-code-review-cost -->'
+costc() { jq -nc --argjson id "$1" --arg u "$2" --arg b "$3" '{id: $id, user: {login: $u}, body: $b}'; }
+earlier() { jq -s . | jq -r --argjson id "$1" --arg marker "$cm" -f "$here/review-cost-earlier.jq" 2> /dev/null || echo failed; }
+c1=$(costc 1 'claude[bot]' $'Review\n\n'"$cm"$'\n<sub>Review cost: about $0.45 (estimate) · 17 turns · Total cost for this PR: about $0.45 (estimate)</sub>')
+c2=$(costc 2 'github-actions[bot]' $'Review\n\n'"$cm"$'\n<sub>Review cost: about $1.10 (estimate) · 3 turns</sub>')
+c3=$(costc 3 'claude[bot]' $'This run\n\n'"$cm"$'\n<sub>Review cost: about $9.00 (estimate) · 5 turns</sub>')
+check "cost: earlier reviews across pages, leaving out this run's" 1.55 \
+  "$(printf '[%s]\n[%s,%s]' "$c1" "$c2" "$c3" | earlier 3)"
+check "cost: no earlier reviews" 0 "$(printf '[%s]' "$c3" | earlier 3)"
+check "cost: no comments" 0 "$(printf '[]' | earlier 3)"
+check "cost: a person's comment quoting a cost line adds nothing" 0.45 \
+  "$(printf '[%s,%s]' "$c1" "$(costc 4 someone "$cm Review cost: about \$5.00")" | earlier 3)"
+check "cost: a review without a cost line adds nothing" 0.45 \
+  "$(printf '[%s,%s]' "$c1" "$(costc 5 'claude[bot]' 'Review cost: about $5.00, no marker')" | earlier 3)"
+check "cost: the figure after the marker, not one the review quotes" 1.1 \
+  "$(printf '[%s]' "$(costc 6 'claude[bot]' $'Quoting Review cost: about $7.00\n\n'"$cm"$'\n<sub>Review cost: about $1.10 (estimate)</sub>')" | earlier 3)"
 
 echo "passed $passed, failed $failed"
 [ "$failed" -eq 0 ]
