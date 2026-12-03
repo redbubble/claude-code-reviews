@@ -120,8 +120,9 @@ On every pull request it reviews, the action:
    [Why `atlassian-read`](docs/security.md#why-atlassian-read)).
 2. **Checks out the rules** from redbubble/claude-code-reviews-rules, at `master` or the
    [pinned](docs/configuration.md#pinning-the-rules) commit, into `.claude-code-reviews/` with the redbubble token. If
-   the checkout fails or `RULES.md` is missing, the job fails and there's no review. It puts this
-   action's [`bin/`](bin/) on the `PATH`.
+   the checkout fails or `RULES.md` is missing, the job fails and there's no review. It deletes
+   the rules repository's own `REVIEW.md`, `CLAUDE.md` and `CONTRIBUTING.md`, which aren't rules,
+   and puts this action's [`bin/`](bin/) on the `PATH`.
 3. **Runs `anthropics/claude-code-action`.** Claude reads `RULES.md` first, then the other rule
    files in the order `RULES.md` gives, and reviews the PR against them plus the repository's own
    `REVIEW.md`. It reads other repositories in either organisation, and public repositories

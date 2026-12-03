@@ -304,6 +304,12 @@ runs:
 
     # Rules versions up to v0.11 keep the rules in review/, later ones at the root. Older rules
     # versions still work: their own review/bin/ isn't used, this action's bin/ is.
+    # REVIEW.md, CLAUDE.md and CONTRIBUTING.md at the top of the rules folder are the rules
+    # repository's own guidance, for its own PRs, not rules. RULES.md excludes them from v0.25, but
+    # a repository can pin the action and the rules to different versions (see the ADR "Follow
+    # master by default, and let teams pin the rules and the logic" in
+    # redbubble/claude-code-reviews-rules), so they're deleted here too, and no review reads them as
+    # baseline rules. Only there: the PR's own files and the rules' subfolders are left alone.
     - id: rules
       if: steps.scope.outputs.run == 'true'
       shell: bash
@@ -316,6 +322,8 @@ runs:
           echo "::error::No RULES.md in redbubble/claude-code-reviews-rules at $RULES_REF"
           exit 1
         fi
+        find "$dir" -mindepth 1 -maxdepth 1 ! -type d \
+          \( -iname REVIEW.md -o -iname CLAUDE.md -o -iname CONTRIBUTING.md \) -print -delete
         echo "dir=$dir" >> "$GITHUB_OUTPUT"
         echo "$GITHUB_ACTION_PATH/bin" >> "$GITHUB_PATH"
 
