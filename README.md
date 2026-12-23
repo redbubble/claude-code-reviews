@@ -17,7 +17,7 @@ name: Claude Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
+    types: [opened, synchronize, ready_for_review, reopened, labeled]
 
 permissions:
   contents: read
@@ -27,6 +27,9 @@ permissions:
 
 jobs:
   claude-review:
+    # A run from a label reports as another check, so no label can pass a required claude-review.
+    name: ${{ github.event.action == 'labeled' && 'claude-review-requested' || 'claude-review' }}
+    if: github.event.action != 'labeled' || github.event.label.name == 'claude-review'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -51,7 +54,9 @@ Then:
    merging.
 
 With this workflow, a review runs when a PR is opened, reopened, marked ready for review, or
-pushed to, and a new push cancels a review still running on the previous one. Changing a PR's
+pushed to, and a new push cancels a review still running on the previous one. Adding the
+`claude-review` label also starts one (see
+[Asking for a review with the label](docs/configuration.md#asking-for-a-review-with-the-label)). Changing a PR's
 base branch doesn't start one: the check keeps the result of the review against the old base,
 whose diff may have been much smaller. After changing the base, push a commit, or close and reopen
 the PR, to review it against the new one. (claude-code-action can't run on the `edited` event a
@@ -80,8 +85,9 @@ update that comment rather than adding another, and it stays after a review runs
 the skip. A skipped draft gets no comment: it's reviewed once it's marked ready.
 
 Pull requests Dependabot opens aren't reviewed either, unless the repository sets
-`review-dependabot` (see [Reviewing Dependabot pull requests](docs/dependabot.md))
-or someone adds the review label. They also pass the check, with no comment.
+`review-dependabot`, someone marks the PR ready for review after converting it to a draft, or
+someone adds the review label (see [Reviewing Dependabot pull requests](docs/dependabot.md)).
+Skipped ones also pass the check, with no comment.
 
 ### A repository's own rules
 

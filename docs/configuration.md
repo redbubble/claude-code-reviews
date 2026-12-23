@@ -3,6 +3,38 @@
 Each of these is a change to the workflow in [Usage](../README.md#usage), made through a pull request like any
 other workflow change.
 
+## Asking for a review with the label
+
+The workflow in [Usage](../README.md#usage) reviews automatically, and also when someone adds the
+`claude-review` label, which reviews a draft or a Dependabot pull request too. To ask again, remove
+the label and add it again. A workflow set up before this was in Usage needs two changes: `labeled`
+in `types:`, and the job's `name:` and `if:`:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened, labeled]
+
+jobs:
+  claude-review:
+    name: ${{ github.event.action == 'labeled' && 'claude-review-requested' || 'claude-review' }}
+    if: github.event.action != 'labeled' || github.event.label.name == 'claude-review'
+    # ...the rest of the job as in the README's Usage
+```
+
+Keep both lines. Without the `if:`, any label starts a review. Without the `name:`, any other label
+passes a required `claude-review` check without a review, as GitHub counts a job its `if:` skips as
+passed. With it:
+
+- A review from the label reports as `claude-review-requested`, and never changes the
+  `claude-review` check. So it doesn't hold up a merge that check already allows, such as a
+  Dependabot pull request's. Don't make `claude-review-requested` required: it only reports when
+  someone adds the label.
+- Any other label adds a skipped check to the pull request, named after the whole `name:`
+  expression, as GitHub doesn't evaluate it for a skipped job. It's harmless.
+- Adding the label while an automatic review is running cancels that review. If `claude-review` is
+  required, the pull request can't merge until that run is re-run, or a push starts another.
+
 ## Reviewing only when asked
 
 To review a pull request only when someone asks for it, replace the `on:` block with a `labeled`
@@ -25,7 +57,7 @@ starts a job that cancels a review in progress.
 
 Don't make the `claude-review` check required with this workflow. GitHub counts a job its `if:`
 skips as passed, so adding any other label to a pull request passes the check without a review.
-A required check needs the default triggers in [Usage](../README.md#usage), where every push is reviewed.
+A required check needs the workflow in [Usage](../README.md#usage), where every push is reviewed.
 
 ## Pinning the logic
 
@@ -197,8 +229,9 @@ jobs:
 ```
 
 Keep your `on:` and `permissions:` blocks: the permissions are the most the job's token gets.
-The label trigger in [Reviewing only when asked](#reviewing-only-when-asked) works the same way,
-with its `if:` next to `uses:`.
+The label triggers in [Asking for a review with the label](#asking-for-a-review-with-the-label) and
+[Reviewing only when asked](#reviewing-only-when-asked) work the same way, with `name:` and `if:`
+next to `uses:`.
 
 Before you switch:
 

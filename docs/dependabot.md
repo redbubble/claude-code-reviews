@@ -18,37 +18,29 @@ review fails. That includes `ANTHROPIC_API_KEY` with
 run's log says it used federation: if GitHub gives Dependabot's run no OIDC token, the review
 falls back to the key.
 
-To review one Dependabot pull request without the input, add the `claude-review` label. For that,
-the workflow in [Usage](../README.md#usage) also needs the `labeled` type, and an `if:` that lets through every
-other event but only that label:
+## Reviewing one pull request
 
-```yaml
-on:
-  pull_request:
-    types: [opened, synchronize, ready_for_review, reopened, labeled]
+Without the input, a person can ask for a review of one Dependabot pull request in two ways. Either
+run is started by that person rather than Dependabot, so it gets the Actions secrets and needs none
+under Dependabot. Dependabot's later pushes are skipped again: to review one, ask again.
 
-jobs:
-  claude-review:
-    if: github.event.action != 'labeled' || github.event.label.name == 'claude-review'
-    # ...the rest of the job as in the README's Usage
-```
+| How | Needs | Check |
+| --- | --- | --- |
+| Convert the pull request to a draft, then mark it *Ready for review* | `ready_for_review` in the workflow's `types:`, as every automatic workflow from [Usage](../README.md#usage) has | `claude-review`, so a required check waits for the review |
+| Add the `claude-review` label. To ask again, remove it and add it again | The label trigger: see [Asking for a review with the label](configuration.md#asking-for-a-review-with-the-label), or [Reviewing only when asked](configuration.md#reviewing-only-when-asked) for a workflow with nothing else | `claude-review-requested`, which doesn't hold up a merge, or `claude-review` in a label-only workflow |
 
-Without the `if:`, any label starts a review, including the ones Dependabot adds when it opens a
-pull request, and those runs fail without Dependabot secrets. With only the `if:` from
-[Reviewing only when asked](configuration.md#reviewing-only-when-asked), nothing else is reviewed. A run from the
-label is started by whoever added it, so it gets the Actions secrets and needs none under
-Dependabot. To review it again after a push, remove the label and add it again.
+Only a person marking it ready counts, not a bot. If the run fails with no Claude API credential,
+the branch may be from before the workflow had `id-token: write`: the run uses the workflow in the
+pull request's merge commit. Rebase the branch, then ask again.
 
-With this trigger, don't make `claude-review` a required check. Every label added starts a run,
-and for any label but `claude-review` the `if:` skips the job, which GitHub counts as passed. That
-run is then the commit's latest `claude-review` check, so adding any label while a review is
-running, or after one failed, passes the check without a review. A repository that requires the
-check should set `review-dependabot: true` instead, with the secrets under *Dependabot*.
+## Pull requests someone else has pushed to
 
 A Dependabot pull request that someone else has pushed to is reviewed as usual: the skip only
 applies while every commit is Dependabot's own, signed by GitHub.
 
-Either way, fewer, larger Dependabot pull requests cost less to review and to test. Group them in
+## Grouping updates
+
+Fewer, larger Dependabot pull requests cost less to review and to test. Group them in
 the repository's `.github/dependabot.yml`, for example every minor and patch update in one
 weekly pull request:
 
