@@ -74,7 +74,8 @@ inputs:
     description: >-
       true to review pull requests Dependabot opens, which are skipped by default. Dependabot's
       runs only get the secrets added under Dependabot, so add the review's there too. A run from
-      the review label being added reviews them either way.
+      the review label being added, or from a person marking the pull request ready for review,
+      reviews them either way.
     required: false
     default: 'false'
 
@@ -117,8 +118,9 @@ runs:
     # branch, changing nothing outside docs/adr/. Those are discussed on the PR instead (see
     # docs/adr/1792646959-record-architecture-decisions.md in redbubble/claude-code-reviews-rules). A
     # draft is reviewed when the run comes from a label being added: someone asked for it, and so is a
-    # Dependabot PR. Skipped steps leave the job passing, so a required check is satisfied. The draft
-    # state, visibility and changed files are read from GitHub when the step runs, never from the
+    # Dependabot PR. A Dependabot PR is also reviewed when a person marks it ready for review, which
+    # needs no label trigger in the repository's workflow. Skipped steps leave the job passing, so a
+    # required check is satisfied. The draft state, visibility and changed files are read from GitHub when the step runs, never from the
     # event: a re-run replays the event as it was when the run was created, so a run from while the PR
     # was a draft would otherwise skip again after it's marked ready. But the check is reported on
     # the event's head commit, so the PR's head must still be that commit: otherwise a re-run of an
@@ -138,6 +140,7 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
         PR: ${{ github.event.pull_request.number }}
         EVENT_ACTION: ${{ github.event.action }}
+        SENDER_TYPE: ${{ github.event.sender.type }}
         HEAD_REF: ${{ github.event.pull_request.head.ref }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         REVIEW_DEPENDABOT: ${{ inputs.review-dependabot }}
@@ -221,18 +224,25 @@ runs:
           echo skip=draft >> "$GITHUB_OUTPUT"
           exit 0
         fi
+        # Whether someone asked for a Dependabot PR's review: a label was added, or a person,
+        # not a bot, marked it ready for review. The sender is who caused the event, and a re-run
+        # keeps it. Dependabot's own pushes stay skipped.
+        asked=false
+        if [ "$EVENT_ACTION" = labeled ] || { [ "$EVENT_ACTION" = ready_for_review ] && [ "$SENDER_TYPE" = User ]; }; then
+          asked=true
+        fi
         # Only while every commit is Dependabot's: authored by dependabot[bot], committed and signed
         # by GitHub, as Dependabot's are. Anyone else's push to its branch, even one that sets
         # Dependabot as the author, is reviewed, or a required check would pass it unreviewed. So
         # is a PR whose commits can't all be read: a skip passes the check. The list stops at 250
         # commits, so it only counts when it has every commit.
-        if [ "$author" = 'dependabot[bot]' ] && [ "$REVIEW_DEPENDABOT" != true ] && [ "$EVENT_ACTION" != labeled ]; then
+        if [ "$author" = 'dependabot[bot]' ] && [ "$REVIEW_DEPENDABOT" != true ] && [ "$asked" != true ]; then
           commits=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate --jq '.[]
             | [.author.login == "dependabot[bot]" and .committer.login == "web-flow"
                 and .commit.verification.verified == true] | @tsv') || commits=
           listed=$(grep -c . <<<"$commits") || listed=0
           if [ "$listed" -gt 0 ] && [ "$listed" = "$commit_count" ] && ! grep -qv '^true$' <<<"$commits"; then
-            echo "::notice::Opened by Dependabot: reviewed when the review label is added, or always with review-dependabot: true"
+            echo "::notice::Opened by Dependabot, so not reviewed. To review it, convert it to a draft, then mark it ready for review. If the workflow has the label trigger, adding the review label works too. To review every Dependabot pull request, set review-dependabot: true"
             echo run=false >> "$GITHUB_OUTPUT"
             echo skip=dependabot >> "$GITHUB_OUTPUT"
             exit 0

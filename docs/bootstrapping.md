@@ -53,7 +53,7 @@ repositories).
 
 Repositories that set `review-dependabot` also need the secrets under *Secrets and variables →
 Dependabot*: Dependabot's runs can't read Actions secrets, so without them every Dependabot review
-fails. Dependabot pull requests are skipped by default, and a review asked for with the label
+fails. Dependabot pull requests are skipped by default, and a review a person asks for
 uses the Actions secrets (see [Reviewing Dependabot pull requests](dependabot.md)).
 
 To count those skips in Datadog, add `DATADOG_API_KEY` under *Dependabot* as well, for every
