@@ -63,7 +63,7 @@ the PR, to review it against the new one. (claude-code-action can't run on the `
 base change sends.) To change when it
 runs, see [Configuring the workflow](docs/configuration.md). Draft PRs aren't reviewed until
 they're marked ready, unless the run comes from a label being added (see
-[Reviewing only when asked](docs/configuration.md#reviewing-only-when-asked)).
+[Asking for a review with the label](docs/configuration.md#asking-for-a-review-with-the-label)).
 
 This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md). With
 `id-token: write`, the review authenticates to the Claude API with
@@ -149,7 +149,7 @@ Changes merged to `master`, here or in the rules repository, reach every reposit
 
 | Page | What's in it |
 | --- | --- |
-| [Configuring the workflow](docs/configuration.md) | Reviewing only when asked, pinning the logic or the rules, the model, the findings limit, reviewing a bot's pushes, resolving earlier findings, and the reusable workflow for redbubble repositories. |
+| [Configuring the workflow](docs/configuration.md) | Asking for a review with the label, reviewing only when asked, pinning the logic or the rules, the model, the findings limit, reviewing a bot's pushes, resolving earlier findings, and the reusable workflow for redbubble repositories. |
 | [Dependabot pull requests](docs/dependabot.md) | Why they're skipped by default, and how to review them. |
 | [Findings record](docs/findings.md) | The `findings.json` artifact each review uploads for other tools, its schema, and the markers on the comments. |
 | [Metrics in Datadog](docs/metrics.md) | What each run sends to Datadog, and how it's tagged. |
