@@ -1,11 +1,34 @@
 # Metrics in Datadog
 
-With `datadog-api-key` (as in [Usage](../README.md#usage)), every run sends metrics to Datadog at the end of the job,
-including runs that skip a draft, a Dependabot pull request or a decision record. Without it, none
-are sent. A run Dependabot starts, including one that skips its pull request, only gets the secrets
-under *Dependabot*, so it only sends metrics where `DATADOG_API_KEY` is a Dependabot secret too
-(see [CI Bootstrapping](bootstrapping.md#3-add-the-secrets-to-both-organisations)). They go to
-Articore's Datadog site, US1 (`api.datadoghq.com`).
+Every run sends metrics to Datadog at the end of the job, including runs that skip a draft, a
+Dependabot pull request or a decision record. They go to Articore's Datadog site, US1
+(`api.datadoghq.com`).
+
+## The API key
+
+With `id-token: write` (as in [Usage](../README.md#usage)), Datadog gives the run an API key in
+exchange for its GitHub OIDC token, so there's no secret to pass. Datadog's intake mappings
+(*Organization Settings → Workload Identity Federation*) say which tokens it accepts: `pull_request`
+runs in the redbubble and TeePublic organisations.
+
+If Datadog doesn't give the run a key, the review uses `datadog-api-key`, and without that sends no
+metrics. The end of the run's log says which it used. The usual reasons:
+
+- **A redbubble repository created before 15 July 2026.** GitHub names it in an older format, which
+  the redbubble mapping doesn't accept. Switch it to the newer one, after checking that no cloud role
+  or other login matches the old format:
+
+  ```sh
+  gh api -X PUT repos/redbubble/REPO/actions/oidc/customization/sub \
+    -F use_default=true -F use_immutable_subject=true
+  ```
+- **A workflow file with another name.** The mappings only accept
+  `.github/workflows/claude-code-review.yml`.
+- **A run Dependabot started**, if GitHub gives it no OIDC token. It only gets the secrets under
+  *Dependabot*, so it needs `DATADOG_API_KEY` there too (see
+  [CI Bootstrapping](bootstrapping.md#3-add-the-secrets-to-both-organisations)).
+
+## What's sent
 
 | Metric | Type | What it is |
 | --- | --- | --- |

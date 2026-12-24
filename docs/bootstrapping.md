@@ -46,7 +46,7 @@ New organization secret*:
 | --- | --- |
 | `REVIEW_APP_PRIVATE_KEY` | The whole contents of the `.pem` file, including the `BEGIN`/`END` lines |
 | `ANTHROPIC_API_KEY` | Anthropic API key. Not needed by a repository once every kind of run it reviews uses [workload identity federation](configuration.md#workload-identity-federation). |
-| `DATADOG_API_KEY` | Datadog API key for the review's metrics, used only for them. Optional. |
+| `DATADOG_API_KEY` | Datadog API key for the review's metrics, used only for them. Optional: only for runs Datadog [gives no key](metrics.md#the-api-key). |
 
 For *Repository access*, choose the repositories that use the review (or all private
 repositories).
@@ -57,8 +57,8 @@ fails. Dependabot pull requests are skipped by default, and a review a person as
 uses the Actions secrets (see [Reviewing Dependabot pull requests](dependabot.md)).
 
 To count those skips in Datadog, add `DATADOG_API_KEY` under *Dependabot* as well, for every
-repository that sends metrics. It's the only one a skip needs: it never reaches Claude, and it can
-only send data to Datadog, not read it.
+repository, unless GitHub gives Dependabot's runs an OIDC token. It's the only one a skip needs: it
+never reaches Claude, and it can only send data to Datadog, not read it.
 
 ## 4. Allow the actions
 
