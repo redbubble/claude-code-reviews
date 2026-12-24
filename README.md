@@ -138,7 +138,7 @@ On every pull request it reviews, the action:
    with [`gh-review-threads`](bin/gh-review-threads).
 4. **Posts inline comments and a summary** as `github-actions[bot]`, using the run's own
    `GITHUB_TOKEN`. It hides the earlier summaries and sets the PR's `claude-review:*` labels to
-   match its open findings.
+   match its open findings, except `claude-review:nofix`, which is for people to add.
 5. **Uploads a findings record**, `findings.json`, as a workflow artifact for other tools to act
    on (see [Findings record](docs/findings.md)).
 

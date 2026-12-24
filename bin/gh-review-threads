@@ -9,14 +9,15 @@
 #                                                  first comment as resolved without contents: write
 #   gh-review-threads reply <thread-id> <body>     reply to a Claude reviewer's thread
 #   gh-review-threads hide-summaries <pr-number>   hide earlier Claude review summaries as outdated
-#   gh-review-threads labels <pr-number> [name...] set the PR's claude-review:* labels to exactly these
+#   gh-review-threads labels <pr-number> [name...] set the PR's review labels to exactly these
 #
 # Every command only acts on the pull request under review: REVIEW_PR, which action.yml sets from
 # the run's event, so Claude can't choose another. A <pr-number> argument must match it, and
 # resolve and reply only act on threads on it whose first comment is by a Claude reviewer
 # (github-actions[bot] or claude[bot]). hide-summaries only hides those reviewers'
 # finished summaries. labels only adds or removes labels named claude-review:<name>, from the
-# list in label_info.
+# list in label_info. It also creates claude-review:nofix in the repository, for people to add to a
+# PR, but never adds it to one or removes it.
 set -eu
 
 usage() {
@@ -89,6 +90,14 @@ label_info() {
     rules-weakened) echo "b60205 Claude review: the PR weakens the review rules" ;;
     *) return 1 ;;
   esac
+}
+
+# Creates a label unless the repository has it: ensure_label <full name> <colour> <description>.
+# The lookup's 404 is expected for a label this repository doesn't have yet. Any other failure shows
+# up when the create fails too.
+ensure_label() {
+  gh api "repos/$repo/labels/$1" --silent 2> /dev/null \
+    || gh api "repos/$repo/labels" -f name="$1" -f color="$2" -f description="$3" --silent
 }
 
 case "${1:-}" in
@@ -181,13 +190,15 @@ case "${1:-}" in
         exit 2
       }
     done
-    # Remove this review's labels that no longer apply. Labels without the prefix aren't ours.
+    # Remove this review's labels that no longer apply. Any other label is someone else's, also
+    # with the prefix: claude-review:nofix is for people to add.
     current=$(gh api "repos/$repo/issues/$pr/labels" --paginate --jq '.[].name')
     # One label per line: other labels' names can contain spaces.
     IFS='
 '
     for existing in $current; do
       case "$existing" in "$prefix"*) ;; *) continue ;; esac
+      label_info "${existing#"$prefix"}" > /dev/null || continue
       keep=no
       for label in "$@"; do
         [ "$existing" = "$prefix$label" ] && keep=yes
@@ -197,14 +208,13 @@ case "${1:-}" in
     unset IFS
     for label in "$@"; do
       info=$(label_info "$label")
-      # The lookup's 404 is expected for a label this repository doesn't have yet. Any other
-      # failure shows up when the create below fails too.
-      if ! gh api "repos/$repo/labels/$prefix$label" --silent 2> /dev/null; then
-        gh api "repos/$repo/labels" -f name="$prefix$label" -f color="${info%% *}" \
-          -f description="${info#* }" --silent
-      fi
+      ensure_label "$prefix$label" "${info%% *}" "${info#* }"
       gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$prefix$label" --silent
     done
+    # So people can pick it from the list in any repository. The review doesn't need it, so a
+    # failure isn't one.
+    ensure_label "${prefix}nofix" ededed "Don't fix or follow up on Claude's findings here" \
+      || echo "gh-review-threads: couldn't create ${prefix}nofix" >&2
     echo "Labels set: ${*:-none}"
     ;;
   *) usage ;;
