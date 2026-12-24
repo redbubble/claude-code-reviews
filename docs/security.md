@@ -211,5 +211,7 @@ raw GraphQL and `gh pr edit`, which can change anything about the PR):
   which every summary ends with (in a collapsed block from rules v0.15).
 - `labels` sets the PR's `claude-review:*` labels (`important`, `security`, `rollback-risk`,
   `needs-tests`, `performance`, `cost`, `rules-weakened`) to the ones that match its open
-  findings, creating any the repository doesn't have yet. It never touches other labels. When
-  to apply each is in the rules.
+  findings, creating any the repository doesn't have yet. It never adds or removes other labels. When
+  to apply each is in the rules. It also creates `claude-review:nofix` in the repository, for
+  people to put on a pull request whose findings shouldn't be fixed or followed up automatically.
+  Claude can't add or remove that one.

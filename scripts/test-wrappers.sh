@@ -27,6 +27,12 @@ case "$*" in
     echo "$STUB_THREAD"
     exit 0
     ;;
+  # gh-review-threads' labels: the PR's current ones, and whether the repository has one.
+  *"/issues/"*"/labels --paginate"*)
+    printf '%s\n' "${STUB_LABELS:-}"
+    exit 0
+    ;;
+  *"/labels/${STUB_MISSING:-none} --silent"*) exit 1 ;;
 esac
 echo "gh GH_HOST=${GH_HOST:-} :: $*"
 EOF
@@ -50,6 +56,22 @@ refuses() {
     echo "FAIL, should refuse: $* -> $out"
   else
     passed=$((passed + 1))
+  fi
+}
+# says yes|no <text> <command...>: whether the command succeeds and prints the text.
+says() {
+  local want="$1" text="$2" out got=no
+  shift 2
+  if out=$("$@" 2>&1); then
+    case "$out" in *"$text"*) got=yes ;; esac
+  else
+    got=failed
+  fi
+  if [ "$got" = "$want" ]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    echo "FAIL, should say ($want) $text: $* -> $out"
   fi
 }
 
@@ -183,6 +205,21 @@ refuses() {
   refuses gh-review-threads hide-summaries 13
   refuses gh-review-threads labels 13 important
   refuses gh-review-threads labels 012 important
+  # Labels: only the review's own go. Claude can't add nofix, which is for people.
+  export STUB_LABELS=$'bug\nclaude-review:important\nclaude-review:security\nclaude-review:nofix'
+  says yes "DELETE repos/redbubble/x/issues/12/labels/claude-review:security" \
+    gh-review-threads labels 12 important
+  says no "DELETE repos/redbubble/x/issues/12/labels/claude-review:important" \
+    gh-review-threads labels 12 important
+  says no "DELETE repos/redbubble/x/issues/12/labels/claude-review:nofix" \
+    gh-review-threads labels 12
+  says no "DELETE repos/redbubble/x/issues/12/labels/bug" gh-review-threads labels 12
+  refuses gh-review-threads labels 12 nofix
+  unset STUB_LABELS
+  # nofix is created where it's missing, and only there.
+  says no "name=claude-review:nofix" gh-review-threads labels 12
+  STUB_MISSING=claude-review:nofix says yes "name=claude-review:nofix" gh-review-threads labels 12
+  says no "labels[]=claude-review:nofix" gh-review-threads labels 12 important
   STUB_THREAD="redbubble/x#12 github-actions C1" allows gh-review-threads reply T1 "Fixed, thanks"
   STUB_THREAD="redbubble/x#12 claude C1" allows gh-review-threads resolve T1
   STUB_THREAD="redbubble/x#13 github-actions C1" refuses gh-review-threads reply T1 "Fixed"

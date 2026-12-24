@@ -9,7 +9,7 @@
 | `bin/gh` | Wraps `gh` on Claude's PATH: keeps `gh pr` and `gh issue` to the repository under review, and `--jq` away from the environment. |
 | `bin/gh-read` | `gh api` for other repositories, with the right organisation's read-only token, and for public repositories anywhere on GitHub. |
 | `bin/atlassian-read` | Reads one Jira issue or Confluence page, as text, with the review's read-only Atlassian token. |
-| `bin/gh-review-threads` | Lists the PR's review threads, and resolves or replies to Claude's own. Hides Claude's earlier summaries and sets the PR's `claude-review:*` labels. |
+| `bin/gh-review-threads` | Lists the PR's review threads, and resolves or replies to Claude's own. Hides Claude's earlier summaries and sets the PR's `claude-review:*` labels, except `nofix`, which is for people. |
 | `Dockerfile`, `docker-compose.yml` | The container local reviews run in: tools only. |
 | `scripts/run-local.sh` | Runs a local review of the repository you're in. |
 | `scripts/review-in-docker.sh` | Runs inside the container: starts Claude on the review. |
