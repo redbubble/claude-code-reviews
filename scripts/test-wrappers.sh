@@ -27,12 +27,14 @@ case "$*" in
     echo "$STUB_THREAD"
     exit 0
     ;;
-  # gh-review-threads' labels: the PR's current ones, and whether the repository has one.
+  # gh-review-threads' labels: the PR's current ones, whether the repository has one, and whether
+  # creating one fails.
   *"/issues/"*"/labels --paginate"*)
     printf '%s\n' "${STUB_LABELS:-}"
     exit 0
     ;;
   *"/labels/${STUB_MISSING:-none} --silent"*) exit 1 ;;
+  *"/labels -f name=${STUB_CREATE_FAILS:-none} "*) exit 1 ;;
 esac
 echo "gh GH_HOST=${GH_HOST:-} :: $*"
 EOF
@@ -220,6 +222,9 @@ says() {
   says no "name=claude-review:nofix" gh-review-threads labels 12
   STUB_MISSING=claude-review:nofix says yes "name=claude-review:nofix" gh-review-threads labels 12
   says no "labels[]=claude-review:nofix" gh-review-threads labels 12 important
+  # The review carries on when nofix can't be created.
+  STUB_MISSING=claude-review:nofix STUB_CREATE_FAILS=claude-review:nofix \
+    says yes "Labels set: important" gh-review-threads labels 12 important
   STUB_THREAD="redbubble/x#12 github-actions C1" allows gh-review-threads reply T1 "Fixed, thanks"
   STUB_THREAD="redbubble/x#12 claude C1" allows gh-review-threads resolve T1
   STUB_THREAD="redbubble/x#13 github-actions C1" refuses gh-review-threads reply T1 "Fixed"
