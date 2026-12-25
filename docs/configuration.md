@@ -122,11 +122,10 @@ such as a cloud role. Claude never gets it: see [Security notes](security.md). W
 permissions.
 
 **An API key is still supported.** Pass `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`
-and the review uses it on runs that GitHub gives no OIDC token to: possibly Dependabot's (see
-[Reviewing Dependabot pull requests](dependabot.md)) and fork pull requests'. On every run that has
-one, the key is ignored, and the run's log says so. A repository that reviews those kinds of run
-keeps the key; one that doesn't can leave it out. Without `id-token: write`, the review uses the
-key on every run, and with neither the review fails.
+and the review uses it on runs that GitHub gives no OIDC token to, such as fork pull requests'. On
+every run that has one, Dependabot's included, the key is ignored, and the run's log says so. A
+repository that reviews runs without one keeps the key; one that doesn't can leave it out. Without
+`id-token: write`, the review uses the key on every run, and with neither the review fails.
 
 **A repository set up before federation** passes `anthropic-api-key` and has no
 `id-token: write`. To switch, add it to the workflow's `permissions:`:

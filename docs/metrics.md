@@ -9,7 +9,7 @@ Dependabot pull request or a decision record. They go to Articore's Datadog site
 With `id-token: write` (as in [Usage](../README.md#usage)), Datadog gives the run an API key in
 exchange for its GitHub OIDC token, so there's no secret to pass. Datadog's intake mappings
 (*Organization Settings → Workload Identity Federation*) say which tokens it accepts: `pull_request`
-runs in the redbubble and TeePublic organisations.
+runs in the redbubble and TeePublic organisations, including those Dependabot starts.
 
 If Datadog doesn't give the run a key, the review uses `datadog-api-key`, and without that sends no
 metrics. The end of the run's log says which it used. The usual reasons:
@@ -24,9 +24,7 @@ metrics. The end of the run's log says which it used. The usual reasons:
   ```
 - **A workflow file with another name.** The mappings only accept
   `.github/workflows/claude-code-review.yml`.
-- **A run Dependabot started**, if GitHub gives it no OIDC token. It only gets the secrets under
-  *Dependabot*, so it needs `DATADOG_API_KEY` there too (see
-  [CI Bootstrapping](bootstrapping.md#3-add-the-secrets-to-both-organisations)).
+- **A workflow without `id-token: write`**, so GitHub gives the run no OIDC token.
 
 ## What's sent
 
