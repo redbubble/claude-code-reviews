@@ -17,13 +17,6 @@ author: Articore
 # it keeps credentials and tokens against the Read denies in the review step (docs/security.md).
 
 inputs:
-  anthropic-api-key:
-    description: >-
-      Anthropic API key. Only used when the calling job can't request a GitHub OIDC token: with
-      id-token: write in its permissions, the review uses workload identity federation instead,
-      and ignores this. Without either, the review fails.
-    required: false
-    default: ''
   app-private-key:
     description: >-
       Private key of the review GitHub App (claude-code-review-org-reader), for read-only tokens
@@ -56,13 +49,6 @@ inputs:
     description: The token the review is posted with.
     required: false
     default: ${{ github.token }}
-  datadog-api-key:
-    description: >-
-      Datadog API key for the run's metrics: count, time, cost and tokens. Only used when Datadog
-      doesn't give the run a key for its GitHub OIDC token, for example because GitHub gave it no
-      token. Without either, no metrics are sent. It never reaches Claude.
-    required: false
-    default: ''
   allowed-bots:
     description: >-
       Comma-separated GitHub App bot logins whose pushes are reviewed, for example an App that
@@ -369,10 +355,9 @@ runs:
     # the prompt, so allow a number only. allowed-bots goes to claude-code-action, where '*'
     # would let any App start a review, so allow a list of logins only.
     #
-    # Then the Claude API credential. Workload identity federation when the calling job has
-    # id-token: write, which sets ACTIONS_ID_TOKEN_REQUEST_URL: claude-code-action exchanges the
-    # job's GitHub OIDC token for a short-lived Claude API token. Otherwise the anthropic-api-key
-    # input. Only one is passed on, so it's clear which a review used.
+    # Then the Claude API credential: workload identity federation, which needs id-token: write in
+    # the calling job. That sets ACTIONS_ID_TOKEN_REQUEST_URL, and claude-code-action exchanges the
+    # job's GitHub OIDC token for a short-lived Claude API token.
     - id: auth
       if: steps.scope.outputs.run == 'true'
       shell: bash
@@ -380,7 +365,6 @@ runs:
         MODEL: ${{ inputs.model }}
         MAX_FINDINGS: ${{ inputs.max-findings }}
         ALLOWED_BOTS: ${{ inputs.allowed-bots }}
-        HAS_API_KEY: ${{ inputs.anthropic-api-key != '' }}
       run: |
         re='^[A-Za-z0-9][][A-Za-z0-9._:/@-]*$'
         [[ $MODEL =~ $re ]] || { echo "::error::model isn't a single model ID"; exit 1; }
@@ -395,20 +379,11 @@ runs:
           exit 1
         fi
 
-        if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-          if [ "$HAS_API_KEY" = true ]; then
-            echo "::notice::Authenticating to the Claude API with workload identity federation, as the job has id-token: write. anthropic-api-key is ignored."
-          else
-            echo "::notice::Authenticating to the Claude API with workload identity federation"
-          fi
-          echo method=federation >> "$GITHUB_OUTPUT"
-        elif [ "$HAS_API_KEY" = true ]; then
-          echo "::notice::Authenticating to the Claude API with anthropic-api-key, as GitHub gave the job no OIDC token: the job has no id-token: write, or is a run GitHub doesn't give one to, such as some Dependabot and fork pull request runs."
-          echo method=api-key >> "$GITHUB_OUTPUT"
-        else
-          echo "::error::No Claude API credential: GitHub gave the job no OIDC token, and anthropic-api-key is empty. Add id-token: write to the job's permissions; runs that GitHub doesn't give one to even then, such as some Dependabot and fork pull request runs, need anthropic-api-key"
+        if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          echo "::error::No Claude API credential: GitHub gave the job no OIDC token. Add id-token: write to the job's permissions. GitHub doesn't give one to some runs even then, such as fork pull requests', and those can't be reviewed"
           exit 1
         fi
+        echo "::notice::Authenticating to the Claude API with workload identity federation"
 
     # The part of the findings record that the model fills (summary and findings), for
     # --json-schema below: claude-code-action then returns it as the structured_output output. It
@@ -431,10 +406,10 @@ runs:
     # push (git log, git diff and git show write files with --output). track_progress puts the
     # action in tag mode, which adds --permission-mode acceptEdits and git add, commit, rm and push
     # tools ahead of claude_args: the --permission-mode and --disallowedTools below undo that.
-    # Read, Glob and Grep can't reach /proc, where the process environments hold the API key and
-    # tokens; the checkout's .git/, where claude-code-action puts github_token in origin's URL; or
+    # Read, Glob and Grep can't reach /proc, where the process environments hold the
+    # tokens; the checkout's .git/, where claude-code-action can put github_token in origin's URL; or
     # the runner's temp directory, which holds the GitHub OIDC token and the Claude API token it's
-    # exchanged for, with federation, and the files earlier steps wrote their outputs to. The gh on
+    # exchanged for, and the files earlier steps wrote their outputs to. The gh on
     # PATH is bin/gh, which keeps gh pr and gh issue to this repository.
     #
     # Every directory in the checkout is the pull request's, and git takes one shaped like a git
@@ -452,8 +427,8 @@ runs:
     # .claude/settings.local.json are shell commands, and SessionStart ones run before the model is
     # asked anything; their env can set NODE_OPTIONS or PATH; and .mcp.json starts any command as an
     # MCP server, which the action approves by writing enableAllProjectMcpServers to the user
-    # settings. Each of these would run with the job's secrets: the Anthropic key, the app's tokens
-    # and the Atlassian token. claude-code-action restores .claude/ and .mcp.json from the base
+    # settings. Each of these would run with the job's credentials: the Claude API token, the app's
+    # tokens and the Atlassian token. claude-code-action restores .claude/ and .mcp.json from the base
     # branch first, but the base can be any branch the author pushed, and base-branch hooks can call
     # scripts the PR changes. So --setting-sources user loads no project or local settings (only
     # the user settings the action writes), and --strict-mcp-config starts only the MCP servers the
@@ -487,12 +462,12 @@ runs:
       with:
         # Workload identity federation: Articore's Anthropic organisation, workspace, federation
         # rule and service account. Identifiers, not secrets: the rule only accepts GitHub OIDC
-        # tokens from the redbubble and teepublic organisations, so they're of no use elsewhere.
-        anthropic_api_key: ${{ steps.auth.outputs.method == 'api-key' && inputs.anthropic-api-key || '' }}
-        anthropic_organization_id: ${{ steps.auth.outputs.method == 'federation' && 'cd77c721-68c8-4af6-95ea-1649e0ee6407' || '' }}
-        anthropic_workspace_id: ${{ steps.auth.outputs.method == 'federation' && 'wrkspc_01NkFzqwiDaWoTXwaDQKLP5t' || '' }}
-        anthropic_federation_rule_id: ${{ steps.auth.outputs.method == 'federation' && 'fdrl_01YPDAcWfudS3NZWZ8xtWQ2m' || '' }}
-        anthropic_service_account_id: ${{ steps.auth.outputs.method == 'federation' && 'svac_01C5Btwg3gGAxRJXHoX9N73e' || '' }}
+        # tokens from the redbubble and teepublic organisations, so they're of no use elsewhere
+        # (see docs/security.md).
+        anthropic_organization_id: cd77c721-68c8-4af6-95ea-1649e0ee6407
+        anthropic_workspace_id: wrkspc_01NkFzqwiDaWoTXwaDQKLP5t
+        anthropic_federation_rule_id: fdrl_01YPDAcWfudS3NZWZ8xtWQ2m
+        anthropic_service_account_id: svac_01C5Btwg3gGAxRJXHoX9N73e
         github_token: ${{ inputs.github-token }}
         allowed_bots: ${{ inputs.allowed-bots }}
         track_progress: true
@@ -781,7 +756,7 @@ runs:
     # one line to the end of this run's review comment, and to the job summary, with the total of
     # every review of the pull request so far when its comment is found. The cost is the
     # Claude Code CLI's estimate from token counts, close to the invoice but not it; the Anthropic
-    # Console has the real figure per API key. A turn is one round trip of the model: it reads or
+    # Console has the real cost, under the federation service account. A turn is one round trip of the model: it reads or
     # searches something, then decides what to do next. This never fails the job: without a record
     # or a comment it only warns.
     - if: always() && steps.scope.outputs.run == 'true'
@@ -848,16 +823,15 @@ runs:
     # as the cost line.
     #
     # Datadog exchanges the job's GitHub OIDC token for an API key, if one of the organisation's
-    # intake mappings accepts the token. Otherwise the datadog-api-key input is used. The token and
-    # the key only go to this step, and to curl on stdin, so they aren't in the process list. This
-    # never fails the job. scripts/test-metrics.sh tests it.
+    # intake mappings accepts the token. Otherwise no metrics are sent. The token
+    # and the key only go to this step, and to curl on stdin, so they aren't in the process list.
+    # This never fails the job. scripts/test-metrics.sh tests it.
     - id: metrics
       if: always()
       shell: bash
       env:
         # Our Datadog organisation's ID. Not a secret.
         DD_ORG: 20a73a47-00cc-11ea-a77b-ff574edf7700
-        DD_API_KEY: ${{ inputs.datadog-api-key }}
         JOB_START: ${{ steps.start.outputs.epoch }}
         RUN: ${{ steps.scope.outputs.run }}
         SKIP: ${{ steps.scope.outputs.skip }}
@@ -941,37 +915,24 @@ runs:
         }
         # Each of these goes into a curl config line, so none may hold a quote or a line break.
         credential='^[A-Za-z0-9._-]+$'
-        key=
-        if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-          identity=$(curl_with "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --retry 2 \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=datadog/$DD_ORG" | jq -r '.value // empty') || identity=
-          if [[ $identity =~ $credential ]]; then
-            echo "::add-mask::$identity"
-            key=$(curl_with "Authorization: Delegated $identity" --retry 2 -X POST -H 'Content-Length: 0' \
-              https://api.datadoghq.com/api/v2/intake-key | jq -r '.data.attributes.api_key // empty') || key=
-          fi
-          if [[ $key =~ $credential ]]; then
-            echo "::add-mask::$key"
-            method="workload identity federation"
-          elif ! [[ $identity =~ $credential ]]; then
-            echo "::warning::GitHub didn't give this run an OIDC token, so Datadog wasn't asked for an API key"
-          else
-            key=
-            echo "::warning::Datadog didn't give this run an API key for its GitHub identity (see docs/metrics.md in redbubble/claude-code-reviews)"
-          fi
+        if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          echo "::warning::GitHub gave the job no OIDC token, so no metrics were sent: check it has id-token: write"
+          exit 0
         fi
-        if [ -z "$key" ]; then
-          if [ -z "$DD_API_KEY" ]; then
-            echo "::notice::No Datadog API key, so no metrics were sent"
-            exit 0
-          fi
-          if ! [[ $DD_API_KEY =~ $credential ]]; then
-            echo "::warning::datadog-api-key isn't a Datadog API key, so no metrics were sent"
-            exit 0
-          fi
-          key=$DD_API_KEY
-          method=datadog-api-key
+        identity=$(curl_with "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --retry 2 \
+          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=datadog/$DD_ORG" | jq -r '.value // empty') || identity=
+        if ! [[ $identity =~ $credential ]]; then
+          echo "::warning::GitHub didn't give this run an OIDC token for Datadog, so no metrics were sent"
+          exit 0
         fi
+        echo "::add-mask::$identity"
+        key=$(curl_with "Authorization: Delegated $identity" --retry 2 -X POST -H 'Content-Length: 0' \
+          https://api.datadoghq.com/api/v2/intake-key | jq -r '.data.attributes.api_key // empty') || key=
+        if ! [[ $key =~ $credential ]]; then
+          echo "::warning::Datadog didn't give this run an API key for its GitHub identity, so no metrics were sent (see docs/metrics.md in redbubble/claude-code-reviews)"
+          exit 0
+        fi
+        echo "::add-mask::$key"
 
         send() {
           curl_with "DD-API-KEY: $key" -H 'Content-Type: application/json' \
@@ -979,4 +940,4 @@ runs:
         }
         send /api/v2/series "$series" || echo "::warning::Couldn't send the run count and tokens to Datadog"
         send /api/v1/distribution_points "$dists" || echo "::warning::Couldn't send the run's time and cost to Datadog"
-        echo "::notice::Metrics for Datadog: $outcome, $trigger, ${total}s in all, with $method"
+        echo "::notice::Metrics for Datadog: $outcome, $trigger, ${total}s in all"

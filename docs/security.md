@@ -5,8 +5,8 @@
   read on a public repository. So the action fails the job in a public repository before it
   makes any token or starts Claude, even if the secrets have been made available there.
 - **Every repository passes its secrets to this action.** Anyone who can push to `master` here
-  can read them in every repository that follows `master`. `master` is protected: every change
-  needs a pull request approved by a code owner, with no bypass. A repository that needs more
+  can read them, and use the review's logins, in every repository that follows `master`. `master`
+  is protected: a change needs a pull request approved by a code owner. A repository that needs more
   control can [pin the logic](configuration.md#pinning-the-logic) to a commit it has read.
 - **The actions this one uses are pinned to commit SHAs.** `actions/checkout`,
   `actions/create-github-app-token` and `anthropics/claude-code-action` all run with the
@@ -28,7 +28,7 @@
   `REVIEW_APP_PRIVATE_KEY` to the repositories that use the review where practical, and rotate it
   (generate a new key, update both org secrets, delete the old key) if it may have leaked.
 - **The Datadog API key never reaches Claude.** Only the last step, after the review, gets it,
-  usually in exchange for the job's GitHub OIDC token, and it only sends to `api.datadoghq.com`. A
+  in exchange for the job's GitHub OIDC token, and it only sends to `api.datadoghq.com`. A
   leaked key can send data to Datadog but can't read anything from it. Datadog manages the exchanged
   key, and it may outlive the run.
 - **Installations by other accounts are harmless.** Making the app installable by any account
@@ -47,7 +47,7 @@
   `gh pr comment` isn't allowed either: its `--body-file` can post any readable file.
 - **Tag mode's write tools are switched off.** `track_progress` puts claude-code-action in tag
   mode, which adds `--permission-mode acceptEdits` (file edits and commands such as `touch` and
-  `mv` in the workspace) and git add, commit, rm and push tools. `action.yml` passes
+  `mv` in the workspace) or `auto`, and git add, commit, rm and push tools. `action.yml` passes
   `--permission-mode default` after them, so the later flag wins, and denies those tools with
   `--disallowedTools`.
 - **Claude Code ignores the configuration in the pull request.** The review runs in a checkout of
@@ -67,7 +67,7 @@
   MCP server each leave a marker file, with no login or network: run it after changing
   `claude_args`, and before merging a claude-code-action update, with the Claude Code version
   that update installs.
-- **Workload identity federation removes the long-lived API key.** With it, the job holds a
+- **There's no long-lived Claude API key.** With workload identity federation, the job holds a
   short-lived Claude API token instead. `id-token: write` lets any step in the job request a
   GitHub OIDC token for the repository, for any audience: not only the Claude API, but anything
   that trusts the repository's tokens, such as a cloud role. Claude never gets that ability:
@@ -80,17 +80,36 @@
   variables, and that it still keeps its token files under the runner's temp directory: if it
   moves them, update the `Read` deny to match. The other
   steps that see the variables are this action's own and the pinned actions. The IDs in
-  `action.yml` are public, but only a GitHub OIDC token the federation rule accepts gets a Claude
-  API token, and the rule accepts redbubble and teepublic only: the same reach as the org-wide API
-  key secret. One difference: the secret is only available to private repositories, while the
-  rule, unless it checks `repository_visibility`, also accepts a public repository's workflows.
-  Pull requests from forks don't get an OIDC token unless the repository sends write tokens to
-  workflows from forks, so that's limited to people with write access to a public repository in
-  either organisation.
-- **Claude can't read its environment, where the API key and tokens are.** `action.yml` denies
+  `action.yml` aren't secret: see the next point.
+- **Nobody outside our organisations can use our logins, or run reviews at our cost.** This
+  repository is public, so anyone can call the action or the reusable workflow, copy them, or read
+  the IDs in `action.yml` and the rules in
+  [CI Bootstrapping](bootstrapping.md#6-claude-api-login-workload-identity-federation). None of that
+  gets them in:
+  - **The logins go by where the workflow runs, not whose action it is.** GitHub signs each OIDC
+    token and sets its `repository_owner` to the calling repository's owner, also for a reusable
+    workflow or a fork of this repository. The Claude API rule only accepts `redbubble` and
+    `TeePublic`, and Datadog's mappings only accept those organisations' numeric IDs, so both refuse
+    anyone else's run.
+  - **Secrets come from the caller too.** Another owner's run has no `REVIEW_APP_PRIVATE_KEY`, so it
+    can't read the rules or our repositories. GitHub bills its runner minutes to that owner.
+  - **A pull request from a fork gets no OIDC token** in a public repository, whatever the
+    workflow's permissions. `pull_request_target`, `workflow_run` and `issue_comment` workflows do
+    run with the base repository's own permissions, so never give one `id-token: write` if it runs
+    code or input from outside.
+
+  Two things keep this true. Never accept a token for its `job_workflow_ref` alone: it names this
+  repository's reusable workflow whoever calls it. And the Claude API rule matches the organisations
+  by name, so before renaming one, change the rule: someone else could then take the old name.
+- **Any workflow in our organisations can use the Claude API login.** The rule checks only the
+  organisation, not the repository, its visibility, the workflow or the branch. So anyone who can
+  push a workflow to one of our repositories, or an action one uses in a job with
+  `id-token: write`, can get a Claude API token for the review's workspace. We accept that for our
+  own people. Datadog's mappings are narrower: only `claude-code-review.yml`, on pull requests.
+- **Claude can't read its environment, where the tokens are.** `action.yml` denies
   `Read` under `/proc`, which also covers `Glob`, `Grep` and symlinks to it, and `gh` and `gh-read`
   refuse a `--jq` program that reads the environment. Keep it that way for any tool you add: a
-  command that can print its environment or read any file gives the key away, and so does a helper
+  command that can print its environment or read any file gives them away, and so does a helper
   that passes Claude's input to `gh api -F`, which reads a value starting with `@` as a file. The
   inline-comment tool posts any text. The GitHub tokens in the job expire when it ends, so a leak
   of one lasts for the rest of the job at most. That's why `contents: write` is opt-in.
@@ -98,7 +117,8 @@
   credentials: claude-code-action fetches the PR head with them before it sets up its own. Those
   credentials stay active for the whole job. checkout v7 keeps its auth header in a file in the
   runner's temp directory, added with `includeIf` in `.git/config`, and claude-code-action only
-  clears files added with `include.path`. claude-code-action then also adds `github_token` to
+  clears files added with `include.path`. claude-code-action then gives git `github_token`: through a
+  credential helper that reads it from the environment or, when `allowed-bots` is empty, in
   `origin`'s URL in `.git/config` (`src/github/operations/git-config.ts`). So `action.yml`
   denies `Read` in the checkout's `.git/` and in the runner's temp directory. That directory also
   holds claude-code-action's token files and the files earlier steps wrote their outputs to, such

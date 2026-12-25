@@ -45,17 +45,14 @@ New organization secret*:
 | Name | Value |
 | --- | --- |
 | `REVIEW_APP_PRIVATE_KEY` | The whole contents of the `.pem` file, including the `BEGIN`/`END` lines |
-| `ANTHROPIC_API_KEY` | Anthropic API key. Not needed by a repository once every kind of run it reviews uses [workload identity federation](configuration.md#workload-identity-federation). |
-| `DATADOG_API_KEY` | Datadog API key for the review's metrics, used only for them. Optional: only for runs Datadog [gives no key](metrics.md#the-api-key). |
 
 For *Repository access*, choose the repositories that use the review (or all private
 repositories).
 
 Repositories that set `review-dependabot` also need `REVIEW_APP_PRIVATE_KEY`, and
 `ATLASSIAN_CLIENT_SECRET` if they use it, under *Secrets and variables → Dependabot*: Dependabot's
-runs can't read Actions secrets, so without the first every Dependabot review fails. The two API keys
-are only needed there by a repository without `id-token: write`. Dependabot pull requests are skipped
-by default, and a review a person asks for uses the Actions secrets (see
+runs can't read Actions secrets, so without the first every Dependabot review fails. Dependabot
+pull requests are skipped by default, and a review a person asks for uses the Actions secrets (see
 [Reviewing Dependabot pull requests](dependabot.md)).
 
 Those skips are counted in Datadog with no secret: Datadog gives Dependabot's runs a key like any
@@ -102,3 +99,70 @@ For `atlassian-read`. An Atlassian organisation admin sets this up in admin.atla
 6. **To replace it** (it may have leaked, or its owner left): create a new credential, update
    the secret in both organisations and the client ID in `action.yml`, then revoke the old one.
    Repositories that follow `master` get the new client ID on their next review.
+
+## 6. Claude API login (workload identity federation)
+
+The review exchanges the job's GitHub OIDC token for a short-lived Claude API token, so there's no
+API key to store (see [Workload identity federation](configuration.md#workload-identity-federation)).
+This is already set up. To recreate it, an admin of our Anthropic organisation goes to
+[*Keys → Workload identity*](https://platform.claude.com/keys/workload-identity) in the Claude
+Console, where *Connect workload* creates all three parts. Anthropic's
+[GitHub Actions guide](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)
+has the details.
+
+1. **The issuer**, `github-actions`: the URL is `https://token.actions.githubusercontent.com`, with
+   its keys (JWKS) found by OIDC discovery.
+2. **The service account**, `claude-code-review`, with the *Developer* role. Add it to the
+   `claude-code-review` workspace: the exchange fails if it isn't a member.
+3. **The federation rule**, `claude-code-reviews`, from that issuer to that service account:
+
+   | Setting | Value |
+   | --- | --- |
+   | CEL condition | `claims.repository_owner in ["redbubble", "TeePublic"]` |
+   | Workspace | `claude-code-review` |
+   | OAuth scope | `workspace:developer` |
+   | Token lifetime | 10 minutes |
+
+4. **Put the IDs in [`action.yml`](../action.yml)**, in the `anthropic_*_id:` lines of the review
+   step: the organisation, the workspace (`wrkspc_…`), the rule (`fdrl_…`) and the service account
+   (`svac_…`). They aren't secret.
+5. **Check it** with a review: its log says it's using workload identity federation. If the
+   exchange is refused, the *Authentication events* tab on the same page says why.
+
+## 7. Datadog login (workload identity federation)
+
+For the [metrics](metrics.md). Datadog gives each run an API key in exchange for its GitHub OIDC
+token, if an intake mapping accepts the token. This is already set up too. To recreate it, someone
+with Datadog's `workload_identity_federation_write` permission goes to
+[*Organization Settings → Workload Identity Federation → Intake Mappings*](https://app.datadoghq.com/organization-settings/workload-identity-federation/intake-mappings).
+[Datadog's guide](https://docs.datadoghq.com/account_management/workload_identity_federation/) has
+the details.
+
+1. **Create three mappings** with *New Mapping*, each with GitHub as the provider. There are two for
+   TeePublic because GitHub names its older repositories without the numeric IDs. redbubble has only
+   the newer format, so an older repository there needs switching to it (see
+   [The API key](metrics.md#the-api-key)).
+
+   | For | `sub` |
+   | --- | --- |
+   | redbubble | `repo:redbubble@131069/[^/:@]+@[0-9]+:pull_request` |
+   | TeePublic, newer format | `repo:TeePublic@954318/[^/:@]+@[0-9]+:pull_request` |
+   | TeePublic, older format | `repo:TeePublic/[^/:@]+:pull_request` |
+
+2. **Add these claims to each one** with *Add claim*. Every claim has to match. The values are
+   regular expressions matched against the whole claim, so keep the backslashes:
+
+   | Claim | Value |
+   | --- | --- |
+   | `event_name` | `pull_request` |
+   | `ref` | `refs/pull/[0-9]+/merge` |
+   | `repository_owner_id` | `131069` for redbubble, `954318` for TeePublic |
+   | `runner_environment` | `github-hosted` |
+   | `workflow_ref` | `redbubble/[^/@]+/\.github/workflows/claude-code-review\.yml@refs/pull/[0-9]+/merge`, or the same starting with `TeePublic/` |
+
+3. **Put the *Org UUID*** from the top of that page in the `DD_ORG:` line of
+   [`action.yml`](../action.yml). It isn't secret, and it's the only Datadog value the action needs.
+4. **Check it** with a review in each organisation: the last lines of its log say *Metrics for
+   Datadog*, with no warning before them.
+
+The other mapping there, for `claude-code-reviews-handler`, isn't used by the review.
