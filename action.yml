@@ -953,6 +953,8 @@ runs:
           if [[ $key =~ $credential ]]; then
             echo "::add-mask::$key"
             method="workload identity federation"
+          elif ! [[ $identity =~ $credential ]]; then
+            echo "::warning::GitHub didn't give this run an OIDC token, so Datadog wasn't asked for an API key"
           else
             key=
             echo "::warning::Datadog didn't give this run an API key for its GitHub identity (see docs/metrics.md in redbubble/claude-code-reviews)"

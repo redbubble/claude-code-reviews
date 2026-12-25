@@ -77,6 +77,7 @@ swap="$ask|exchange Authorization: Delegated head.pay-load.sig_1"
 federated='series DD-API-KEY: federated1|dists DD-API-KEY: federated1'
 stored='series DD-API-KEY: stored1|dists DD-API-KEY: stored1'
 warning="::warning::Datadog didn't give this run an API key"
+no_token="::warning::GitHub didn't give this run an OIDC token"
 
 check "the exchanged key is used, not the input" "$identity" "$exchange" stored1 "$swap|$federated" "with workload identity federation"
 check "the exchanged key needs no input" "$identity" "$exchange" "" "$swap|$federated" "::add-mask::federated1"
@@ -86,7 +87,7 @@ check "a refused exchange with no input sends nothing" "$identity" refused "" "$
 check "an answer with no key uses the input" "$identity" '{}' stored1 "$swap|$stored" "$warning"
 check "an answer that isn't JSON uses the input" "$identity" '<html>' stored1 "$swap|$stored" "$warning"
 check "a key with a quote isn't used" "$identity" '{"data": {"attributes": {"api_key": "k\"\nurl = \"x"}}}' stored1 "$swap|$stored" "$warning"
-check "no identity token uses the input" refused "$exchange" stored1 "$ask|$stored" "$warning"
+check "no identity token uses the input" refused "$exchange" stored1 "$ask|$stored" "$no_token"
 check "no id-token: write uses the input" none "$exchange" stored1 "$stored" "with datadog-api-key"
 check "no id-token: write and no input sends nothing" none "$exchange" "" "" "so no metrics were sent"
 check "an input that isn't a key sends nothing" none "$exchange" 'a"b' "" "isn't a Datadog API key"

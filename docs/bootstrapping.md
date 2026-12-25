@@ -57,8 +57,9 @@ fails. Dependabot pull requests are skipped by default, and a review a person as
 uses the Actions secrets (see [Reviewing Dependabot pull requests](dependabot.md)).
 
 To count those skips in Datadog, add `DATADOG_API_KEY` under *Dependabot* as well, for every
-repository, unless GitHub gives Dependabot's runs an OIDC token. It's the only one a skip needs: it
-never reaches Claude, and it can only send data to Datadog, not read it.
+repository, unless Datadog gives Dependabot's runs a key (see [The API key](metrics.md#the-api-key)).
+It's the only one a skip needs: it never reaches Claude, and it can only send data to Datadog, not
+read it.
 
 ## 4. Allow the actions
 
