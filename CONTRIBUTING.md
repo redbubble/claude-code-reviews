@@ -63,4 +63,4 @@
   header still match `findings-review-result.jq` and `findings-review-header.jq`: the tests'
   fixtures are written to the version pinned now, so they can't tell.
 - Changes to the rules go to redbubble/claude-code-reviews-rules, and so do decisions about
-  either repository, as ADRs.
+  either repository, as [ADRs](https://github.com/redbubble/claude-code-reviews-rules/tree/master/docs/adr).
