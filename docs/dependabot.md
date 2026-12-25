@@ -11,12 +11,13 @@ still costs a full review. To review them, add `review-dependabot`:
 ```
 
 Dependabot's runs only get the secrets added under *Secrets and variables → Dependabot*, not the
-Actions secrets, so add the review's there too (see
-[CI Bootstrapping](bootstrapping.md#3-add-the-secrets-to-both-organisations)). Without them, every Dependabot
-review fails. That includes `ANTHROPIC_API_KEY` with
-[workload identity federation](configuration.md#workload-identity-federation), unless a Dependabot
-run's log says it used federation: if GitHub gives Dependabot's run no OIDC token, the review
-falls back to the key.
+Actions secrets, so add `REVIEW_APP_PRIVATE_KEY` there too, and `ATLASSIAN_CLIENT_SECRET` if you use
+it (see [CI Bootstrapping](bootstrapping.md#3-add-the-secrets-to-both-organisations)). Without the
+first, every Dependabot review fails.
+
+The API keys aren't needed there: with `id-token: write`, GitHub gives Dependabot's runs an OIDC
+token, so they use
+[workload identity federation](configuration.md#workload-identity-federation) like any other run.
 
 ## Reviewing one pull request
 

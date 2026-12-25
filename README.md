@@ -68,9 +68,9 @@ they're marked ready, unless the run comes from a label being added (see
 This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md). With
 `id-token: write`, the review authenticates to the Claude API with
 [workload identity federation](docs/configuration.md#workload-identity-federation), so there's no
-API key secret. Runs GitHub gives no OIDC token to, such as Dependabot's and fork pull requests',
-still need `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`: add it if your repository
-reviews those.
+API key secret. That covers Dependabot's runs too. Runs GitHub gives no OIDC token to, such as fork
+pull requests', still need `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`: add it if your
+repository reviews those.
 
 ### Pull requests that aren't reviewed
 

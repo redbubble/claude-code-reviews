@@ -29,7 +29,8 @@
   (generate a new key, update both org secrets, delete the old key) if it may have leaked.
 - **The Datadog API key never reaches Claude.** Only the last step, after the review, gets it,
   usually in exchange for the job's GitHub OIDC token, and it only sends to `api.datadoghq.com`. A
-  leaked key can send data to Datadog but can't read anything from it.
+  leaked key can send data to Datadog but can't read anything from it. Datadog manages the exchanged
+  key, and it may outlive the run.
 - **Installations by other accounts are harmless.** Making the app installable by any account
   lets others install it on their own accounts. That gives this app read access to *their*
   repositories, never them access to ours. The action always asks for the redbubble or
