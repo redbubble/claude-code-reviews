@@ -407,7 +407,7 @@ runs:
     # action in tag mode, which adds --permission-mode acceptEdits and git add, commit, rm and push
     # tools ahead of claude_args: the --permission-mode and --disallowedTools below undo that.
     # Read, Glob and Grep can't reach /proc, where the process environments hold the
-    # tokens; the checkout's .git/, where claude-code-action puts github_token in origin's URL; or
+    # tokens; the checkout's .git/, where claude-code-action can put github_token in origin's URL; or
     # the runner's temp directory, which holds the GitHub OIDC token and the Claude API token it's
     # exchanged for, and the files earlier steps wrote their outputs to. The gh on
     # PATH is bin/gh, which keeps gh pr and gh issue to this repository.
@@ -462,7 +462,8 @@ runs:
       with:
         # Workload identity federation: Articore's Anthropic organisation, workspace, federation
         # rule and service account. Identifiers, not secrets: the rule only accepts GitHub OIDC
-        # tokens from the redbubble and teepublic organisations, so they're of no use elsewhere.
+        # tokens from the redbubble and teepublic organisations, so they're of no use elsewhere
+        # (see docs/security.md).
         anthropic_organization_id: cd77c721-68c8-4af6-95ea-1649e0ee6407
         anthropic_workspace_id: wrkspc_01NkFzqwiDaWoTXwaDQKLP5t
         anthropic_federation_rule_id: fdrl_01YPDAcWfudS3NZWZ8xtWQ2m

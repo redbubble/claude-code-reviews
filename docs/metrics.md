@@ -10,6 +10,8 @@ With `id-token: write` (as in [Usage](../README.md#usage)), Datadog gives the ru
 exchange for its GitHub OIDC token, so there's no secret to pass. Datadog's intake mappings
 (*Organization Settings → Workload Identity Federation*) say which tokens it accepts: `pull_request`
 runs in the redbubble and TeePublic organisations, including those Dependabot starts.
+[CI Bootstrapping](bootstrapping.md#7-datadog-login-workload-identity-federation) has their exact
+settings.
 
 If Datadog doesn't give the run a key, no metrics are sent, and the end of the run's log says why.
 The review itself isn't affected. The usual reasons:
@@ -24,6 +26,7 @@ The review itself isn't affected. The usual reasons:
   ```
 - **A workflow file with another name.** The mappings only accept
   `.github/workflows/claude-code-review.yml`.
+- **A self-hosted runner.** The mappings only accept GitHub-hosted ones.
 - **A workflow without `id-token: write`**, so GitHub gives the run no OIDC token. The review
   fails too.
 

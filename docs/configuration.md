@@ -111,7 +111,9 @@ exchanges the job's GitHub OIDC token for a short-lived Claude API token. There'
 to leak or rotate, and no `ANTHROPIC_API_KEY` secret to pass.
 
 That's all the setup: the Anthropic organisation, workspace, federation rule and service account
-are set in `action.yml`. They're identifiers, not secrets. The rule only accepts OIDC tokens from
+are set in `action.yml` (see
+[CI Bootstrapping](bootstrapping.md#6-claude-api-login-workload-identity-federation) for how they were
+created). They're identifiers, not secrets. The rule only accepts OIDC tokens from
 the redbubble and teepublic organisations. `id-token: write` gives no access to the repository,
 but lets the job authenticate as the repository to anything that trusts its GitHub OIDC tokens,
 such as a cloud role. Claude never gets it: see [Security notes](security.md). With the

@@ -154,5 +154,5 @@ Changes merged to `master`, here or in the rules repository, reach every reposit
 | [Metrics in Datadog](docs/metrics.md) | What each run sends to Datadog, and how it's tagged. |
 | [Local reviews](docs/local-reviews.md) | Reviewing your branch on your machine before opening a pull request. |
 | [Security notes](docs/security.md) | What the review can and can't do, and why each helper refuses what it does. |
-| [CI Bootstrapping](docs/bootstrapping.md) | The one-time setup: the GitHub App, organisation secrets and the Atlassian service account. |
+| [CI Bootstrapping](docs/bootstrapping.md) | The one-time setup: the GitHub App, organisation secrets, the Atlassian service account, and the Claude API and Datadog logins. |
 | [Contributing](CONTRIBUTING.md) | The repository's layout, and what to check when changing the action. |
