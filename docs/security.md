@@ -28,7 +28,7 @@
   `REVIEW_APP_PRIVATE_KEY` to the repositories that use the review where practical, and rotate it
   (generate a new key, update both org secrets, delete the old key) if it may have leaked.
 - **The Datadog API key never reaches Claude.** Only the last step, after the review, gets it,
-  usually in exchange for the job's GitHub OIDC token, and it only sends to `api.datadoghq.com`. A
+  in exchange for the job's GitHub OIDC token, and it only sends to `api.datadoghq.com`. A
   leaked key can send data to Datadog but can't read anything from it. Datadog manages the exchanged
   key, and it may outlive the run.
 - **Installations by other accounts are harmless.** Making the app installable by any account
@@ -67,7 +67,7 @@
   MCP server each leave a marker file, with no login or network: run it after changing
   `claude_args`, and before merging a claude-code-action update, with the Claude Code version
   that update installs.
-- **Workload identity federation removes the long-lived API key.** With it, the job holds a
+- **There's no long-lived Claude API key.** With workload identity federation, the job holds a
   short-lived Claude API token instead. `id-token: write` lets any step in the job request a
   GitHub OIDC token for the repository, for any audience: not only the Claude API, but anything
   that trusts the repository's tokens, such as a cloud role. Claude never gets that ability:
@@ -81,16 +81,15 @@
   moves them, update the `Read` deny to match. The other
   steps that see the variables are this action's own and the pinned actions. The IDs in
   `action.yml` are public, but only a GitHub OIDC token the federation rule accepts gets a Claude
-  API token, and the rule accepts redbubble and teepublic only: the same reach as the org-wide API
-  key secret. One difference: the secret is only available to private repositories, while the
-  rule, unless it checks `repository_visibility`, also accepts a public repository's workflows.
+  API token, and the rule accepts redbubble and teepublic only. Unless it checks
+  `repository_visibility`, that includes a public repository's workflows.
   Pull requests from forks don't get an OIDC token unless the repository sends write tokens to
   workflows from forks, so that's limited to people with write access to a public repository in
   either organisation.
-- **Claude can't read its environment, where the API key and tokens are.** `action.yml` denies
+- **Claude can't read its environment, where the tokens are.** `action.yml` denies
   `Read` under `/proc`, which also covers `Glob`, `Grep` and symlinks to it, and `gh` and `gh-read`
   refuse a `--jq` program that reads the environment. Keep it that way for any tool you add: a
-  command that can print its environment or read any file gives the key away, and so does a helper
+  command that can print its environment or read any file gives them away, and so does a helper
   that passes Claude's input to `gh api -F`, which reads a value starting with `@` as a file. The
   inline-comment tool posts any text. The GitHub tokens in the job expire when it ends, so a leak
   of one lasts for the rest of the job at most. That's why `contents: write` is opt-in.

@@ -76,13 +76,10 @@ commit of this action always runs the same code. Pinning the
 [reusable workflow](#the-reusable-workflow-redbubble-only) doesn't do this: it calls the action
 at `master` whatever commit of it you use.
 
-A repository whose review job already has `id-token: write`, for example from workflow-level
-`permissions:` for a deploy, switches to
-[workload identity federation](#workload-identity-federation) on its first run with an action
-commit that has it, and its `anthropic-api-key` is ignored from then on. That's as soon as it
-reaches `master` for a repository on `master` or a caller of the reusable workflow, and when it
-moves its pin for a pinned one. If the token exchange is refused, the review fails rather than
-falling back to the key.
+The review only authenticates with
+[workload identity federation](#workload-identity-federation), so a repository that moves its pin
+to a commit without the `anthropic-api-key` input needs `id-token: write`. If the token exchange is
+refused, the review fails.
 
 ## Pinning the rules
 
@@ -121,25 +118,15 @@ such as a cloud role. Claude never gets it: see [Security notes](security.md). W
 [reusable workflow](#the-reusable-workflow-redbubble-only), it goes in the calling workflow's
 permissions.
 
-**An API key is still supported.** Pass `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`
-and the review uses it on runs that GitHub gives no OIDC token to, such as fork pull requests'. On
-every run that has one, Dependabot's included, the key is ignored, and the run's log says so. A
-repository that reviews runs without one keeps the key; one that doesn't can leave it out. Without
-`id-token: write`, the review uses the key on every run, and with neither the review fails.
+**It's the only way to authenticate.** Without `id-token: write`, the review fails and no metrics
+are sent. The same goes for runs GitHub gives no OIDC token to even with it, such as fork pull
+requests'. Dependabot's runs do get one.
 
-**A repository set up before federation** passes `anthropic-api-key` and has no
-`id-token: write`. To switch, add it to the workflow's `permissions:`:
-
-```yaml
-permissions:
-  contents: read
-  pull-requests: write
-  issues: read
-  id-token: write
-```
-
-Then remove `anthropic-api-key` once the log of each kind of run your repository reviews says it
-used workload identity federation.
+**A repository set up before federation** may still pass `anthropic-api-key` or `datadog-api-key`.
+The action no longer has those inputs: GitHub warns about them on each run, and they do nothing, so
+remove them when convenient. A caller of the
+[reusable workflow](#the-reusable-workflow-redbubble-only) that lists `ANTHROPIC_API_KEY` or
+`DATADOG_API_KEY` under `secrets:` must remove them, or its workflow fails to start.
 
 ## Choosing the model
 
@@ -246,10 +233,8 @@ Before you switch:
 
   ```yaml
       secrets:
-        ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # only for runs with no OIDC token
         REVIEW_APP_PRIVATE_KEY: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
         ATLASSIAN_CLIENT_SECRET: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
-        DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
   ```
 
 - **The check is named `claude-review / review`**: your job, then the job in `review.yml`. If

@@ -11,8 +11,8 @@ exchange for its GitHub OIDC token, so there's no secret to pass. Datadog's inta
 (*Organization Settings → Workload Identity Federation*) say which tokens it accepts: `pull_request`
 runs in the redbubble and TeePublic organisations, including those Dependabot starts.
 
-If Datadog doesn't give the run a key, the review uses `datadog-api-key`, and without that sends no
-metrics. The end of the run's log says which it used. The usual reasons:
+If Datadog doesn't give the run a key, no metrics are sent, and the end of the run's log says why.
+The review itself isn't affected. The usual reasons:
 
 - **A redbubble repository created before 15 July 2026.** GitHub names it in an older format, which
   the redbubble mapping doesn't accept. Switch it to the newer one, after checking that no cloud role
@@ -24,7 +24,8 @@ metrics. The end of the run's log says which it used. The usual reasons:
   ```
 - **A workflow file with another name.** The mappings only accept
   `.github/workflows/claude-code-review.yml`.
-- **A workflow without `id-token: write`**, so GitHub gives the run no OIDC token.
+- **A workflow without `id-token: write`**, so GitHub gives the run no OIDC token. The review
+  fails too.
 
 ## What's sent
 
@@ -58,5 +59,5 @@ without them isn't a zero.
 A review that fails after Claude returns a result, such as running out of turns, still sends its
 cost, time and tokens, tagged `outcome:failure`. Runs cancelled during the review, or that fail
 before Claude returns a result, send no cost, though Anthropic still charges for them. For the
-real cost of all reviews, see the API key's, or the federation service account's, usage in the
-Anthropic Console.
+real cost of all reviews, see the federation service account's usage in the Anthropic
+Console.

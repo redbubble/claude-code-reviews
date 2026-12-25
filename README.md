@@ -40,7 +40,6 @@ jobs:
         with:
           app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
           atlassian-client-secret: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
-          datadog-api-key: ${{ secrets.DATADOG_API_KEY }}
 ```
 
 Then:
@@ -67,10 +66,10 @@ they're marked ready, unless the run comes from a label being added (see
 
 This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md). With
 `id-token: write`, the review authenticates to the Claude API with
-[workload identity federation](docs/configuration.md#workload-identity-federation), so there's no
-API key secret. That covers Dependabot's runs too. Runs GitHub gives no OIDC token to, such as fork
-pull requests', still need `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`: add it if your
-repository reviews those.
+[workload identity federation](docs/configuration.md#workload-identity-federation), and the run's
+metrics get their Datadog API key [the same way](docs/metrics.md#the-api-key), so there are no API
+key secrets. That covers Dependabot's runs too. Runs GitHub gives no OIDC token to, such as fork
+pull requests', can't be reviewed.
 
 ### Pull requests that aren't reviewed
 

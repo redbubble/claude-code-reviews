@@ -45,17 +45,14 @@ New organization secret*:
 | Name | Value |
 | --- | --- |
 | `REVIEW_APP_PRIVATE_KEY` | The whole contents of the `.pem` file, including the `BEGIN`/`END` lines |
-| `ANTHROPIC_API_KEY` | Anthropic API key. Not needed by a repository once every kind of run it reviews uses [workload identity federation](configuration.md#workload-identity-federation). |
-| `DATADOG_API_KEY` | Datadog API key for the review's metrics, used only for them. Optional: only for runs Datadog [gives no key](metrics.md#the-api-key). |
 
 For *Repository access*, choose the repositories that use the review (or all private
 repositories).
 
 Repositories that set `review-dependabot` also need `REVIEW_APP_PRIVATE_KEY`, and
 `ATLASSIAN_CLIENT_SECRET` if they use it, under *Secrets and variables → Dependabot*: Dependabot's
-runs can't read Actions secrets, so without the first every Dependabot review fails. The two API keys
-are only needed there by a repository without `id-token: write`. Dependabot pull requests are skipped
-by default, and a review a person asks for uses the Actions secrets (see
+runs can't read Actions secrets, so without the first every Dependabot review fails. Dependabot
+pull requests are skipped by default, and a review a person asks for uses the Actions secrets (see
 [Reviewing Dependabot pull requests](dependabot.md)).
 
 Those skips are counted in Datadog with no secret: Datadog gives Dependabot's runs a key like any

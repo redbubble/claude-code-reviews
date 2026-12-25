@@ -10,9 +10,9 @@
 # strict pin calls the action by SHA instead (see Pinning the logic in docs/configuration.md).
 #
 # Permissions aren't set here: the calling workflow's are the most the job gets, and a repository
-# chooses contents: read or write (see Resolving or minimising earlier findings). With id-token:
-# write there, the review uses workload identity federation and ignores ANTHROPIC_API_KEY, on runs
-# that GitHub gives an OIDC token to.
+# chooses contents: read or write (see Resolving or minimising earlier findings). It must have
+# id-token: write: the review gets its Claude API and Datadog credentials with the job's GitHub
+# OIDC token.
 
 name: Claude Code Review
 
@@ -55,13 +55,9 @@ on:
     # With `secrets: inherit` these come from the calling repository without being listed. They're
     # declared so a repository can also pass them one by one.
     secrets:
-      ANTHROPIC_API_KEY:
-        required: false
       REVIEW_APP_PRIVATE_KEY:
         required: false
       ATLASSIAN_CLIENT_SECRET:
-        required: false
-      DATADOG_API_KEY:
         required: false
 
 jobs:
@@ -74,10 +70,8 @@ jobs:
     steps:
       - uses: redbubble/claude-code-reviews@master
         with:
-          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
           atlassian-client-secret: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
-          datadog-api-key: ${{ secrets.DATADOG_API_KEY }}
           model: ${{ inputs.model }}
           max-findings: ${{ inputs.max-findings }}
           rules-ref: ${{ inputs.rules-ref }}

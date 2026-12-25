@@ -39,13 +39,13 @@ failed=0
 identity='{"value": "head.pay-load.sig_1"}'
 exchange='{"data": {"attributes": {"api_key": "federated1"}}}'
 
-# check <what> <identity answer, or none for no OIDC> <exchange answer> <datadog-api-key> <calls> <text in the log>
+# check <what> <identity answer, or none for no OIDC> <exchange answer> <calls> <text in the log>
 check() {
   local out got url='https://github.test/token?v=1'
   [ "$2" = none ] && url=
   : > "$tmp/calls"
   : > "$tmp/args"
-  if ! out=$(PATH="$tmp/bin:$PATH" TMP=$tmp IDENTITY=$2 EXCHANGE=$3 DD_API_KEY=$4 DD_ORG=org \
+  if ! out=$(PATH="$tmp/bin:$PATH" TMP=$tmp IDENTITY=$2 EXCHANGE=$3 DD_ORG=org \
     ACTIONS_ID_TOKEN_REQUEST_URL=$url ACTIONS_ID_TOKEN_REQUEST_TOKEN=request GITHUB_REPOSITORY=o/r \
     GITHUB_RUN_ATTEMPT=1 JOB_START=1 RUN=false SKIP=draft MODEL=m AUTHOR_TYPE='' BOT='' EVENT_ACTION=opened \
     REVIEW_OUTCOME='' RECORD_MISSING='' MARKERS_MISSING='' MARKERS_EXTRA='' EXECUTION_FILE='' \
@@ -55,16 +55,16 @@ check() {
     return
   fi
   got=$(paste -sd '|' "$tmp/calls")
-  if [ "$got" != "$5" ]; then
-    echo "FAIL: $1: expected calls $5, got $got"
+  if [ "$got" != "$4" ]; then
+    echo "FAIL: $1: expected calls $4, got $got"
     failed=1
-  elif [[ $out != *"$6"* ]]; then
-    echo "FAIL: $1: expected \"$6\" in the log, got: $out"
+  elif [[ $out != *"$5"* ]]; then
+    echo "FAIL: $1: expected \"$5\" in the log, got: $out"
     failed=1
-  elif grep -qE 'pay-load|federated1|stored1|request$' "$tmp/args"; then
+  elif grep -qE 'pay-load|federated1|request$' "$tmp/args"; then
     echo "FAIL: $1: a credential is in curl's arguments"
     failed=1
-  elif grep -vE '^::add-mask::' <<< "$out" | grep -qE 'pay-load|federated1|stored1'; then
+  elif grep -vE '^::add-mask::' <<< "$out" | grep -qE 'pay-load|federated1'; then
     echo "FAIL: $1: a credential is in the log"
     failed=1
   else
@@ -75,21 +75,16 @@ check() {
 ask='identity Authorization: Bearer request'
 swap="$ask|exchange Authorization: Delegated head.pay-load.sig_1"
 federated='series DD-API-KEY: federated1|dists DD-API-KEY: federated1'
-stored='series DD-API-KEY: stored1|dists DD-API-KEY: stored1'
-warning="::warning::Datadog didn't give this run an API key"
-no_token="::warning::GitHub didn't give this run an OIDC token"
+refused="::warning::Datadog didn't give this run an API key"
 
-check "the exchanged key is used, not the input" "$identity" "$exchange" stored1 "$swap|$federated" "with workload identity federation"
-check "the exchanged key needs no input" "$identity" "$exchange" "" "$swap|$federated" "::add-mask::federated1"
-check "the identity token is masked" "$identity" "$exchange" "" "$swap|$federated" "::add-mask::head.pay-load.sig_1"
-check "a refused exchange uses the input" "$identity" refused stored1 "$swap|$stored" "$warning"
-check "a refused exchange with no input sends nothing" "$identity" refused "" "$swap" "so no metrics were sent"
-check "an answer with no key uses the input" "$identity" '{}' stored1 "$swap|$stored" "$warning"
-check "an answer that isn't JSON uses the input" "$identity" '<html>' stored1 "$swap|$stored" "$warning"
-check "a key with a quote isn't used" "$identity" '{"data": {"attributes": {"api_key": "k\"\nurl = \"x"}}}' stored1 "$swap|$stored" "$warning"
-check "no identity token uses the input" refused "$exchange" stored1 "$ask|$stored" "$no_token"
-check "no id-token: write uses the input" none "$exchange" stored1 "$stored" "with datadog-api-key"
-check "no id-token: write and no input sends nothing" none "$exchange" "" "" "so no metrics were sent"
-check "an input that isn't a key sends nothing" none "$exchange" 'a"b' "" "isn't a Datadog API key"
+check "the exchanged key is used" "$identity" "$exchange" "$swap|$federated" "::notice::Metrics for Datadog"
+check "the exchanged key is masked" "$identity" "$exchange" "$swap|$federated" "::add-mask::federated1"
+check "the identity token is masked" "$identity" "$exchange" "$swap|$federated" "::add-mask::head.pay-load.sig_1"
+check "a refused exchange sends nothing" "$identity" refused "$swap" "$refused"
+check "an answer with no key sends nothing" "$identity" '{}' "$swap" "$refused"
+check "an answer that isn't JSON sends nothing" "$identity" '<html>' "$swap" "$refused"
+check "a key with a quote isn't used" "$identity" '{"data": {"attributes": {"api_key": "k\"\nurl = \"x"}}}' "$swap" "$refused"
+check "no identity token sends nothing" refused "$exchange" "$ask" "::warning::GitHub didn't give this run an OIDC token"
+check "no id-token: write sends nothing" none "$exchange" "" "::warning::GitHub gave the job no OIDC token"
 
 exit "$failed"
