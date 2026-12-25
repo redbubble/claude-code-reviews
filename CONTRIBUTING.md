@@ -27,6 +27,7 @@
 | `scripts/validate-findings.py`, `scripts/findings-requirements.txt` | Validates a findings record, on pinned versions. Used by the action and by `.github/workflows/findings-schema.yml`. |
 | `scripts/test-git-isolation.sh` | Tests that git in the review step only uses the checkout's git directory, so a directory in the pull request shaped like one can't make git run its config's commands. Needs git only. |
 | `scripts/test-scope.sh` | Tests which draft and Dependabot pull requests the action reviews and skips, by running the scope step from `action.yml` with a stub `gh`. Needs `jq` and `awk` only. |
+| `scripts/test-metrics.sh` | Tests how the metrics step gets its Datadog API key and what it sends, by running the step from `action.yml` with a stub `curl`. Needs `jq` and `awk` only. |
 | `scripts/git-in-docker.sh` | `git` inside the container: refuses `--output`, `--no-index` and paths outside the repository, so git can't write files or read others. |
 
 ## Changing the action
@@ -47,6 +48,7 @@
   they refuse.
 - After changing the scope step in `action.yml`, which decides whether to review, run
   `scripts/test-scope.sh`, and add a case for anything new it skips or reviews.
+- After changing the metrics step in `action.yml`, run `scripts/test-metrics.sh`.
 - After changing the review step's `env` in `action.yml`, run `scripts/test-git-isolation.sh`.
 - After changing `claude_args` in `action.yml`, or before merging a claude-code-action update, run
   `scripts/test-config-isolation.sh`, with the Claude Code version the action installs (the

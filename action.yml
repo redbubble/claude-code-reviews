@@ -58,8 +58,9 @@ inputs:
     default: ${{ github.token }}
   datadog-api-key:
     description: >-
-      Datadog API key, to send the run's metrics: count, time, cost and tokens. Without it, no
-      metrics are sent. It never reaches Claude.
+      Datadog API key for the run's metrics: count, time, cost and tokens. Only used when Datadog
+      doesn't give the run a key for its GitHub OIDC token, for example because GitHub gave it no
+      token. Without either, no metrics are sent. It never reaches Claude.
     required: false
     default: ''
   allowed-bots:
@@ -840,16 +841,22 @@ runs:
         gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/review-comment.md" > /dev/null \
           || echo "::warning::Couldn't add the cost line to the review comment"
 
-    # The run's metrics, to Datadog (US1, api.datadoghq.com), when there's an API key. Last, so
-    # the total includes every step; the post-job cleanup after it isn't included. Skips (drafts, Dependabot PRs and
+    # The run's metrics, to Datadog (US1, api.datadoghq.com). Last, so the total includes every step; the post-job cleanup after it isn't included. Skips (drafts, Dependabot PRs and
     # decision records) send the run and its time only: no zeros for Claude. Tags: repo, outcome,
     # trigger (auto, label for a run from a label being added, rerun for a re-run), model, and,
     # once the pull request has been read, author_type (bot or human) and bot (which one). The cost is the same estimate
-    # as the cost line. The key only goes to this step, and to curl on stdin, so it isn't in the
-    # process list. This never fails the job.
-    - if: always() && inputs.datadog-api-key != ''
+    # as the cost line.
+    #
+    # Datadog exchanges the job's GitHub OIDC token for an API key, if one of the organisation's
+    # intake mappings accepts the token. Otherwise the datadog-api-key input is used. The token and
+    # the key only go to this step, and to curl on stdin, so they aren't in the process list. This
+    # never fails the job. scripts/test-metrics.sh tests it.
+    - id: metrics
+      if: always()
       shell: bash
       env:
+        # Our Datadog organisation's ID. Not a secret.
+        DD_ORG: 20a73a47-00cc-11ea-a77b-ff574edf7700
         DD_API_KEY: ${{ inputs.datadog-api-key }}
         JOB_START: ${{ steps.start.outputs.epoch }}
         RUN: ${{ steps.scope.outputs.run }}
@@ -864,11 +871,6 @@ runs:
         EVENT_ACTION: ${{ github.event.action }}
         MODEL: ${{ inputs.model }}
       run: |
-        if ! [[ $DD_API_KEY =~ ^[A-Za-z0-9]+$ ]]; then
-          echo "::warning::datadog-api-key isn't a Datadog API key, so no metrics were sent"
-          exit 0
-        fi
-
         now=$(date +%s)
         [[ $JOB_START =~ ^[0-9]+$ ]] || JOB_START=$now
         total=$((now - JOB_START))
@@ -933,11 +935,48 @@ runs:
             [(select($stats.ms | type == "number") | dist("duration.claude"; $stats.ms / 1000)),
              (select($stats.cost | type == "number") | dist("cost_usd"; $stats.cost))] end)}')
 
+        # curl with one header from stdin.
+        curl_with() {
+          printf 'header = "%s"\n' "$1" | curl -fsS --max-time 20 --config - "${@:2}"
+        }
+        # Each of these goes into a curl config line, so none may hold a quote or a line break.
+        credential='^[A-Za-z0-9._-]+$'
+        key=
+        if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          identity=$(curl_with "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --retry 2 \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=datadog/$DD_ORG" | jq -r '.value // empty') || identity=
+          if [[ $identity =~ $credential ]]; then
+            echo "::add-mask::$identity"
+            key=$(curl_with "Authorization: Delegated $identity" --retry 2 -X POST -H 'Content-Length: 0' \
+              https://api.datadoghq.com/api/v2/intake-key | jq -r '.data.attributes.api_key // empty') || key=
+          fi
+          if [[ $key =~ $credential ]]; then
+            echo "::add-mask::$key"
+            method="workload identity federation"
+          elif ! [[ $identity =~ $credential ]]; then
+            echo "::warning::GitHub didn't give this run an OIDC token, so Datadog wasn't asked for an API key"
+          else
+            key=
+            echo "::warning::Datadog didn't give this run an API key for its GitHub identity (see docs/metrics.md in redbubble/claude-code-reviews)"
+          fi
+        fi
+        if [ -z "$key" ]; then
+          if [ -z "$DD_API_KEY" ]; then
+            echo "::notice::No Datadog API key, so no metrics were sent"
+            exit 0
+          fi
+          if ! [[ $DD_API_KEY =~ $credential ]]; then
+            echo "::warning::datadog-api-key isn't a Datadog API key, so no metrics were sent"
+            exit 0
+          fi
+          key=$DD_API_KEY
+          method=datadog-api-key
+        fi
+
         send() {
-          printf 'header = "DD-API-KEY: %s"\n' "$DD_API_KEY" \
-            | curl -fsS --max-time 20 --config - -H 'Content-Type: application/json' \
-              --data-binary "$2" "https://api.datadoghq.com$1" > /dev/null
+          curl_with "DD-API-KEY: $key" -H 'Content-Type: application/json' \
+            --data-binary "$2" "https://api.datadoghq.com$1" > /dev/null
         }
         send /api/v2/series "$series" || echo "::warning::Couldn't send the run count and tokens to Datadog"
         send /api/v1/distribution_points "$dists" || echo "::warning::Couldn't send the run's time and cost to Datadog"
-        echo "::notice::Metrics for Datadog: $outcome, $trigger, ${total}s in all"
+        echo "::notice::Metrics for Datadog: $outcome, $trigger, ${total}s in all, with $method"
