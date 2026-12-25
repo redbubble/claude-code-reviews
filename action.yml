@@ -406,10 +406,10 @@ runs:
     # push (git log, git diff and git show write files with --output). track_progress puts the
     # action in tag mode, which adds --permission-mode acceptEdits and git add, commit, rm and push
     # tools ahead of claude_args: the --permission-mode and --disallowedTools below undo that.
-    # Read, Glob and Grep can't reach /proc, where the process environments hold the API key and
+    # Read, Glob and Grep can't reach /proc, where the process environments hold the
     # tokens; the checkout's .git/, where claude-code-action puts github_token in origin's URL; or
     # the runner's temp directory, which holds the GitHub OIDC token and the Claude API token it's
-    # exchanged for, with federation, and the files earlier steps wrote their outputs to. The gh on
+    # exchanged for, and the files earlier steps wrote their outputs to. The gh on
     # PATH is bin/gh, which keeps gh pr and gh issue to this repository.
     #
     # Every directory in the checkout is the pull request's, and git takes one shaped like a git
@@ -427,8 +427,8 @@ runs:
     # .claude/settings.local.json are shell commands, and SessionStart ones run before the model is
     # asked anything; their env can set NODE_OPTIONS or PATH; and .mcp.json starts any command as an
     # MCP server, which the action approves by writing enableAllProjectMcpServers to the user
-    # settings. Each of these would run with the job's secrets: the Anthropic key, the app's tokens
-    # and the Atlassian token. claude-code-action restores .claude/ and .mcp.json from the base
+    # settings. Each of these would run with the job's credentials: the Claude API token, the app's
+    # tokens and the Atlassian token. claude-code-action restores .claude/ and .mcp.json from the base
     # branch first, but the base can be any branch the author pushed, and base-branch hooks can call
     # scripts the PR changes. So --setting-sources user loads no project or local settings (only
     # the user settings the action writes), and --strict-mcp-config starts only the MCP servers the
@@ -755,7 +755,7 @@ runs:
     # one line to the end of this run's review comment, and to the job summary, with the total of
     # every review of the pull request so far when its comment is found. The cost is the
     # Claude Code CLI's estimate from token counts, close to the invoice but not it; the Anthropic
-    # Console has the real figure per API key. A turn is one round trip of the model: it reads or
+    # Console has the real cost, under the federation service account. A turn is one round trip of the model: it reads or
     # searches something, then decides what to do next. This never fails the job: without a record
     # or a comment it only warns.
     - if: always() && steps.scope.outputs.run == 'true'

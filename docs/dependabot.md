@@ -15,8 +15,8 @@ Actions secrets, so add `REVIEW_APP_PRIVATE_KEY` there too, and `ATLASSIAN_CLIEN
 it (see [CI Bootstrapping](bootstrapping.md#3-add-the-secrets-to-both-organisations)). Without the
 first, every Dependabot review fails.
 
-The API keys aren't needed there: with `id-token: write`, GitHub gives Dependabot's runs an OIDC
-token, so they use
+Nothing else is needed there: with `id-token: write`, GitHub gives Dependabot's runs an OIDC token,
+so they use
 [workload identity federation](configuration.md#workload-identity-federation) like any other run.
 
 ## Reviewing one pull request
