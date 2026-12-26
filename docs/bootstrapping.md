@@ -23,10 +23,10 @@ The table below is how it's configured, for reference or if it ever needs recrea
 
 After creating it:
 
-1. Copy the **Client ID** from its settings page into both `client-id:` lines of
+1. Copy the **Client ID** from its settings page into the `APP_CLIENT_ID:` line of
    [`action.yml`](../action.yml). The ID isn't secret.
-2. Under *Private keys*, **generate a private key**. This downloads a `.pem` file: you'll store it
-   as a secret in step 3, then delete the local file.
+2. Under *Private keys*, **generate a private key**. This downloads a `.pem` file: you'll put it in
+   AWS KMS in step 3, then delete the local file.
 
 The app never posts anything: comments use each run's `GITHUB_TOKEN`.
 
@@ -37,35 +37,39 @@ on **redbubble** and on **teepublic**, choosing **All repositories** for each. T
 read any repository a PR refers to, and the redbubble installation covers
 redbubble/claude-code-reviews-rules, which every review reads the rules from.
 
-## 3. Add the secrets to both organisations
+## 3. Put the app's key in AWS KMS
 
-In **each** of redbubble and teepublic: *Settings → Secrets and variables → Actions →
-New organization secret*:
+KMS signs the app's logins, and never gives the key out. The key and the role that signs with it are
+the `reviewer-app-key` and `reviewer-role` stacks in
+[claude-code-reviews-deploy](https://github.com/redbubble/claude-code-reviews-deploy), in the
+production AWS account. `reviewer-role` only accepts pull request runs in redbubble and TeePublic
+repositories that call [`review.yml`](../.github/workflows/review.yml) at `master`.
 
-| Name | Value |
-| --- | --- |
-| `REVIEW_APP_PRIVATE_KEY` | The whole contents of the `.pem` file, including the `BEGIN`/`END` lines |
+1. Deploy both stacks. The key starts empty.
+2. Import the `.pem` file with your own AWS login, from a checkout of
+   [claude-code-reviews-handler](https://github.com/redbubble/claude-code-reviews-handler), then
+   delete the file:
 
-For *Repository access*, choose the repositories that use the review (or all private
-repositories).
+   ```sh
+   uv run scripts/import_app_key.py <key.pem> alias/claude-code-reviews-reviewer-app-production
+   ```
+3. Check that `APP_KEY_ID`, `APP_KEY_REGION` and `APP_SIGNER_ROLE` in [`action.yml`](../action.yml)
+   name them. They aren't secret.
 
-Repositories that set `review-dependabot` also need `REVIEW_APP_PRIVATE_KEY`, and
-`ATLASSIAN_CLIENT_SECRET` if they use it, under *Secrets and variables → Dependabot*: Dependabot's
-runs can't read Actions secrets, so without the first every Dependabot review fails. Dependabot
-pull requests are skipped by default, and a review a person asks for uses the Actions secrets (see
-[Reviewing Dependabot pull requests](dependabot.md)).
+[KMS signing](https://github.com/redbubble/claude-code-reviews-handler/blob/master/docs/kms-signing.md)
+in the handler repository explains how signing works, and how to replace a key.
 
-Those skips are counted in Datadog with no secret: Datadog gives Dependabot's runs a key like any
-other's (see [The API key](metrics.md#the-api-key)).
+Repositories that still [call the action as a step](configuration.md#moving-from-the-action-step) use
+another of the app's private keys, from the organisation secret `REVIEW_APP_PRIVATE_KEY` (under
+*Dependabot* too, for those that set `review-dependabot`). Once none do, delete the secrets, then
+that key in the app's settings.
 
 ## 4. Allow the actions
 
 If an organisation restricts which actions can run (*Settings → Actions → General*), allow
-`redbubble/claude-code-reviews`, `anthropics/claude-code-action`,
-`actions/create-github-app-token`, `actions/checkout` and `actions/upload-artifact` (for the
-[findings record](findings.md)). Repositories using the
-[reusable workflow](configuration.md#the-reusable-workflow-redbubble-only) also need
-`redbubble/claude-code-reviews/.github/workflows/review.yml` allowed.
+`redbubble/claude-code-reviews`, `redbubble/claude-code-reviews/.github/workflows/review.yml`,
+`anthropics/claude-code-action`, `actions/checkout`, `actions/create-github-app-token` and
+`actions/upload-artifact` (for the [findings record](findings.md)).
 
 ## 5. Atlassian service account
 
@@ -95,7 +99,10 @@ For `atlassian-read`. An Atlassian organisation admin sets this up in admin.atla
 
    The cloud ID is in `atlassian-read`, or at `https://<site>.atlassian.net/_edge/tenant_info`.
 5. **Store the client secret** in each of redbubble and teepublic as the organisation secret
-   `ATLASSIAN_CLIENT_SECRET` (and under *Dependabot*, as in step 3).
+   `ATLASSIAN_CLIENT_SECRET`, under *Settings → Secrets and variables → Actions*. For *Repository
+   access*, choose the repositories that use the review (or all private repositories). For
+   repositories that set `review-dependabot`, add it under *Dependabot* too: Dependabot's runs can't
+   read Actions secrets.
 6. **To replace it** (it may have leaked, or its owner left): create a new credential, update
    the secret in both organisations and the client ID in `action.yml`, then revoke the old one.
    Repositories that follow `master` get the new client ID on their next review.

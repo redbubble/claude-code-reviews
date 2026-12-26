@@ -23,17 +23,17 @@ jobs:
 ```
 
 Keep both lines. Without the `if:`, any label starts a review. Without the `name:`, any other label
-passes a required `claude-review` check without a review, as GitHub counts a job its `if:` skips as
-passed. With it:
+may pass a required check without a review, as GitHub counts a job its `if:` skips as passed. With
+it:
 
-- A review from the label reports as `claude-review-requested`, and never changes the
-  `claude-review` check. So it doesn't hold up a merge that check already allows, such as a
-  Dependabot pull request's. Don't make `claude-review-requested` required: it only reports when
-  someone adds the label.
+- A review from the label reports as `claude-review-requested / review`, and never changes the
+  `claude-review / review` check. So it doesn't hold up a merge that check already allows, such as a
+  Dependabot pull request's. Don't make `claude-review-requested / review` required: it only reports
+  when someone adds the label.
 - Any other label adds a skipped check to the pull request, named after the whole `name:`
   expression, as GitHub doesn't evaluate it for a skipped job. It's harmless.
-- Adding the label while an automatic review is running cancels that review. If `claude-review` is
-  required, the pull request can't merge until that run is re-run, or a push starts another.
+- Adding the label while a review is running doesn't cancel it: the new review waits for it to
+  finish. A push cancels either.
 
 ## Reviewing only when asked
 
@@ -53,33 +53,20 @@ jobs:
 
 Add the `claude-review` label to a pull request to review it, draft or not. To review a later
 push, remove the label and add it again. The `if:` matters: without it, adding any other label
-starts a job that cancels a review in progress.
+starts a review.
 
-Don't make the `claude-review` check required with this workflow. GitHub counts a job its `if:`
-skips as passed, so adding any other label to a pull request passes the check without a review.
+Don't make the review's check required with this workflow. A pull request nobody asks to review
+never gets it, and a pass may be for an older push.
 A required check needs the workflow in [Usage](../README.md#usage), where every push is reviewed.
 
 ## Pinning the logic
 
-`@master` runs the latest action on every review. To choose when the action changes, use a full
-40-character commit SHA from this repository's `master` instead:
+The logic can't be pinned: call `review.yml` at `master`. AWS only lets the file on `master` sign the
+review App's logins, so a run of any other commit or branch of it fails. We keep it working with
+every rules version, so [pin the rules](#pinning-the-rules) to choose when a repository's reviews
+change.
 
-```yaml
-      - uses: redbubble/claude-code-reviews@0123456789abcdef0123456789abcdef01234567
-```
-
-We keep the action working with every rules version, so most repositories leave this on
-`master` and pin the rules instead.
-
-Either way, the actions this one uses are pinned to commit SHAs in `action.yml`, so a pinned
-commit of this action always runs the same code. Pinning the
-[reusable workflow](#the-reusable-workflow-redbubble-only) doesn't do this: it calls the action
-at `master` whatever commit of it you use.
-
-The review only authenticates with
-[workload identity federation](#workload-identity-federation), so a repository that moves its pin
-to a commit without the `anthropic-api-key` input needs `id-token: write`. If the token exchange is
-refused, the review fails.
+The actions `action.yml` uses are pinned to commit SHAs there.
 
 ## Pinning the rules
 
@@ -88,9 +75,8 @@ applies everywhere on the next review. To choose when your repository takes new 
 commit with `rules-ref`:
 
 ```yaml
-        with:
-          # ...the inputs as in the README's Usage
-          rules-ref: 0123456789abcdef0123456789abcdef01234567  # review baseline v0.11
+    with:
+      rules-ref: 0123456789abcdef0123456789abcdef01234567  # review baseline v0.11
 ```
 
 Use the merge commit on `master` of the baseline version you want: the version is in the title of
@@ -116,28 +102,24 @@ are set in `action.yml` (see
 created). They're identifiers, not secrets. The rule only accepts OIDC tokens from
 the redbubble and teepublic organisations. `id-token: write` gives no access to the repository,
 but lets the job authenticate as the repository to anything that trusts its GitHub OIDC tokens,
-such as a cloud role. Claude never gets it: see [Security notes](security.md). With the
-[reusable workflow](#the-reusable-workflow-redbubble-only), it goes in the calling workflow's
-permissions.
+such as a cloud role. Claude never gets it: see [Security notes](security.md).
 
 **It's the only way to authenticate.** Without `id-token: write`, the review fails and no metrics
 are sent. The same goes for runs GitHub gives no OIDC token to even with it, such as fork pull
 requests'. Dependabot's runs do get one.
 
-**A repository set up before federation** may still pass `anthropic-api-key` or `datadog-api-key`.
-The action no longer has those inputs: GitHub warns about them on each run, and they do nothing, so
-remove them when convenient. A caller of the
-[reusable workflow](#the-reusable-workflow-redbubble-only) that lists `ANTHROPIC_API_KEY` or
-`DATADOG_API_KEY` under `secrets:` must remove them, or its workflow fails to start.
+**A workflow that calls the action as a step** may still pass `anthropic-api-key` or
+`datadog-api-key`. The action no longer has those inputs: GitHub warns about them on each run, and
+they do nothing. They go when it [moves to the reusable workflow](#moving-from-the-action-step),
+which fails to start if it's passed a secret it doesn't list.
 
 ## Choosing the model
 
 The review uses `claude-opus-5-5`. To use another model, add `model` with a model ID:
 
 ```yaml
-        with:
-          # ...the inputs as in the README's Usage
-          model: claude-sonnet-5-5
+    with:
+      model: claude-sonnet-5-5
 ```
 
 The value is pasted into `claude_args`, which the action splits into separate flags, so the
@@ -152,9 +134,8 @@ first and are always posted, even past the limit; the rest fill what's left, mos
 first. The summary says how many were left out. To set your own limit, add `max-findings`:
 
 ```yaml
-        with:
-          # ...the inputs as in the README's Usage
-          max-findings: 8
+    with:
+      max-findings: 8
 ```
 
 It must be a number from 1 to 999, and it's a hard limit: Important findings still come first,
@@ -171,10 +152,8 @@ the review's follow-up fixer App, `claude-code-review-org-handler`, so a fix it 
 fresh review, which hides the findings it fixed. To review no bot's pushes, set it empty:
 
 ```yaml
-      - uses: redbubble/claude-code-reviews@master
-        with:
-          allowed-bots: ''
-          # ...the other inputs as in the README's Usage
+    with:
+      allowed-bots: ''
 ```
 
 `'*'` isn't accepted: it would let any App that can push to the repository start a review.
@@ -199,48 +178,29 @@ To switch, change `contents: read` to `contents: write`. Keep `contents: read` i
 protection doesn't require resolved conversations, or if a leaked token's push access matters
 more to you than clicking *Resolve* on fixed threads.
 
-## The reusable workflow (redbubble only)
+## The reusable workflow
 
-The workflow in [Usage](../README.md#usage) is what we recommend everywhere. A repository in the **redbubble**
-organisation can instead call [`review.yml`](../.github/workflows/review.yml), a reusable workflow
-that holds the job: its runner, timeout, concurrency and which secrets the review uses. A change
-to any of those, like adding a new secret, then reaches the repository without a pull request
-there. The job in your workflow becomes:
+The job in [Usage](../README.md#usage) calls [`review.yml`](../.github/workflows/review.yml), which
+holds the runner, the timeout, the concurrency and the step that runs the action. A change to any of
+those reaches every repository without a pull request there. Your workflow keeps the triggers, and the
+permissions, which are the most the job's token gets.
 
-```yaml
-jobs:
-  claude-review:
-    uses: redbubble/claude-code-reviews/.github/workflows/review.yml@master
-    secrets: inherit
-    with:                   # optional: the inputs on this page, or `review-dependabot`
-      model: claude-sonnet-5-5
-```
+- **The inputs on this page go under `with:`**, next to `uses:`.
+- **Secrets are passed by name.** `secrets: inherit` doesn't work from TeePublic: GitHub only passes
+  secrets that way within an organisation, or an enterprise, which we don't have. It would also
+  give `review.yml` every secret the repository can read.
+- **The check is named `claude-review / review`**: your job, then the job in `review.yml`.
 
-Keep your `on:` and `permissions:` blocks: the permissions are the most the job's token gets.
-The label triggers in [Asking for a review with the label](#asking-for-a-review-with-the-label) and
-[Reviewing only when asked](#reviewing-only-when-asked) work the same way, with `name:` and `if:`
-next to `uses:`.
+### Moving from the action step
 
-Before you switch:
+A workflow with `steps:` that `uses: redbubble/claude-code-reviews` needs the App's private key, as
+AWS only lets `review.yml` sign. It keeps working for now, but it stops when we delete the
+`REVIEW_APP_PRIVATE_KEY` secret. That includes one pinned to a commit. To move:
 
-- **It's for redbubble repositories.** GitHub only passes secrets with `secrets: inherit` to a
-  reusable workflow in the same organisation, or the same enterprise, which we don't have. A
-  teepublic repository can still call it by listing each secret under `secrets:`, but then a new
-  secret needs a pull request there anyway, and it gains little over the step. We recommend the
-  step so a repository is set up the same way whichever organisation it's in: see
-  redbubble/claude-code-reviews-rules' decision record on this.
-- **`secrets: inherit` passes every secret the repository can read**, not only the review's.
-  `review.yml` hands the action only the ones it uses, but a change to `review.yml` on `master`
-  could read the rest. To pass only the review's, list them instead:
-
-  ```yaml
-      secrets:
-        REVIEW_APP_PRIVATE_KEY: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
-        ATLASSIAN_CLIENT_SECRET: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
-  ```
-
-- **The check is named `claude-review / review`**: your job, then the job in `review.yml`. If
-  `claude-review` is a required check, rename it in the branch protection rule or ruleset in the
-  same change, or pull requests wait for a check that never reports.
-- **It can't be pinned.** `review.yml@<SHA>` fixes the job, but it calls the action at `master`.
-  To [pin the logic](#pinning-the-logic), call the action as a step.
+1. Replace the job with the one in [Usage](../README.md#usage), keeping the repository's own triggers
+   and permissions. Move its inputs under the job's `with:`, except `app-private-key`,
+   `atlassian-client-secret`, `anthropic-api-key` and `datadog-api-key`. `id-token: write` has to be
+   in the permissions.
+2. If `claude-review` is a required check, rename it to `claude-review / review` in the branch
+   protection rule or ruleset at the same time. Otherwise pull requests wait for a check that never
+   reports.

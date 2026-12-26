@@ -5,7 +5,7 @@
 | Path | Purpose |
 | --- | --- |
 | `action.yml` | The action: decides whether to review, gets the tokens, checks out the rules and runs Claude. |
-| `.github/workflows/review.yml` | An optional reusable workflow for redbubble repositories: the job that runs the action, with its runner, timeout, concurrency and secrets. |
+| `.github/workflows/review.yml` | The reusable workflow repositories call: the job that runs the action, with its runner, timeout, concurrency and secrets. |
 | `bin/gh` | Wraps `gh` on Claude's PATH: keeps `gh pr` and `gh issue` to the repository under review, and `--jq` away from the environment. |
 | `bin/gh-read` | `gh api` for other repositories, with the right organisation's read-only token, and for public repositories anywhere on GitHub. |
 | `bin/atlassian-read` | Reads one Jira issue or Confluence page, as text, with the review's read-only Atlassian token. |
@@ -27,6 +27,8 @@
 | `scripts/validate-findings.py`, `scripts/findings-requirements.txt` | Validates a findings record, on pinned versions. Used by the action and by `.github/workflows/findings-schema.yml`. |
 | `scripts/test-git-isolation.sh` | Tests that git in the review step only uses the checkout's git directory, so a directory in the pull request shaped like one can't make git run its config's commands. Needs git only. |
 | `scripts/test-scope.sh` | Tests which draft and Dependabot pull requests the action reviews and skips, by running the scope step from `action.yml` with a stub `gh`. Needs `jq` and `awk` only. |
+| `scripts/app-token.py` | Gets the review's read-only tokens from its GitHub App, with a login signed by AWS KMS, and revokes them after the review. |
+| `scripts/test-app-token.py` | Tests `scripts/app-token.py` with stubs for GitHub and AWS. Needs Python and `openssl` only. |
 | `scripts/test-metrics.sh` | Tests how the metrics step gets its Datadog API key and what it sends, by running the step from `action.yml` with a stub `curl`. Needs `jq` and `awk` only. |
 | `scripts/git-in-docker.sh` | `git` inside the container: refuses `--output`, `--no-index` and paths outside the repository, so git can't write files or read others. |
 
@@ -39,6 +41,9 @@
   [local review](docs/local-reviews.md) on its branch.
 - Keep the defaults of `review.yml`'s inputs the same as `action.yml`'s: the workflow always
   passes them, so its defaults are the ones that apply.
+- Don't rename or move `review.yml`: AWS only lets that file, on `master`, sign the review App's
+  logins. For the same reason a branch can't log in as the App, so try a change to `review.yml` or
+  the `app-token` step in one repository right after merging it.
 - Keep the action working with every rules version a repository may have pinned. Add helpers and
   inputs; don't remove or change them under rules that use them.
 - Claude can only run a new helper in `bin/` once it's in `--allowedTools` in `action.yml`. Check
@@ -48,11 +53,12 @@
   they refuse.
 - After changing the scope step in `action.yml`, which decides whether to review, run
   `scripts/test-scope.sh`, and add a case for anything new it skips or reviews.
+- After changing `scripts/app-token.py`, run `scripts/test-app-token.py`.
 - After changing the metrics step in `action.yml`, run `scripts/test-metrics.sh`.
 - After changing the review step's `env` in `action.yml`, run `scripts/test-git-isolation.sh`.
 - After changing `claude_args` in `action.yml`, run `scripts/test-config-isolation.sh`, with the
   Claude Code version the action installs (the script says how).
-- The Script tests workflow runs these five scripts on every pull request, and `master` requires it
+- The Script tests workflow runs these six scripts on every pull request, and `master` requires it
   to pass. It tests configuration isolation with the Claude Code version the pinned
   claude-code-action installs, so it covers an update of that action too.
 - The findings record is a contract other services read. A change that breaks a reader of

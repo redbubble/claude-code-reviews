@@ -32,6 +32,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: scripts/test-scope.sh
 
+      - name: The review App's tokens
+        if: ${{ !cancelled() }}
+        run: python3 scripts/test-app-token.py
+
       - name: Metrics
         if: ${{ !cancelled() }}
         run: scripts/test-metrics.sh
