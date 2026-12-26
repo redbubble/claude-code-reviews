@@ -45,7 +45,8 @@ def fetch(url, headers=None, data=None, method=None):
             with urllib.request.urlopen(request, timeout=30) as response:
                 return response.read()
         except urllib.error.HTTPError as error:
-            detail = " ".join(error.read().decode(errors="replace")[:500].split())
+            with error:
+                detail = " ".join(error.read().decode(errors="replace")[:500].split())
             failure = f"{where} answered {error.code}: {detail}"
             retry = error.code == 429 or error.code >= 500
         except OSError as error:
