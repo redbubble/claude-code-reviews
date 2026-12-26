@@ -3,7 +3,7 @@
 # findings-context-fields.jq, findings-assemble.jq, findings-markers.jq,
 # findings-summary-markers.jq, findings-reconcile.jq, findings-review-result.jq,
 # findings-review-header.jq and review-cost-earlier.jq. Needs only jq: no network, token or
-# GitHub. The Findings schema workflow runs it on every pull request that changes them; run it
+# GitHub. The Findings schema workflow runs it on every pull request; run it
 # yourself after changing any of them, and add a case for anything new.
 #
 # The records come from schemas/examples/, and the execution files from
