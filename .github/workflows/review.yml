@@ -1,18 +1,19 @@
 # The review as a reusable workflow: the job around action.yml, so a repository's workflow only
-# sets the triggers and permissions and passes its secrets with `secrets: inherit`. A change to the
-# runner, timeout, concurrency or which secrets the review uses is made here, not in every
-# repository. Optional, and for redbubble repositories only: `secrets: inherit` doesn't reach a
-# workflow in another organisation without an enterprise, so docs/configuration.md recommends the
-# action step everywhere. See "The reusable workflow (redbubble only)" there.
+# sets the triggers and permissions and passes the Atlassian secret. A change to the runner, timeout
+# or concurrency is made here, not in every repository. See "The reusable workflow" in
+# docs/configuration.md.
+#
+# AWS only lets this file, on master, sign the review App's logins (reviewer-role in
+# redbubble/claude-code-reviews-deploy). So renaming or moving it stops every review, and a change to
+# it can only be tested against AWS once it's on master.
 #
 # The action is called at master, not ./: in a called workflow ./ is the calling repository's
-# checkout. So pinning this file to a commit doesn't pin the action. A repository that needs a
-# strict pin calls the action by SHA instead (see Pinning the logic in docs/configuration.md).
+# checkout.
 #
 # Permissions aren't set here: the calling workflow's are the most the job gets, and a repository
 # chooses contents: read or write (see Resolving or minimising earlier findings). It must have
-# id-token: write: the review gets its Claude API and Datadog credentials with the job's GitHub
-# OIDC token.
+# id-token: write: the review gets its GitHub App, Claude API and Datadog credentials with the job's
+# GitHub OIDC token.
 
 name: Claude Code Review
 
@@ -40,8 +41,7 @@ on:
         default: master
       review-dependabot:
         description: >-
-          true to review pull requests Dependabot opens, which are skipped by default. Needs the
-          review's secrets under Dependabot.
+          true to review pull requests Dependabot opens, which are skipped by default.
         type: boolean
         required: false
         default: false
@@ -52,11 +52,9 @@ on:
         type: string
         required: false
         default: claude-code-review-org-handler
-    # With `secrets: inherit` these come from the calling repository without being listed. They're
-    # declared so a repository can also pass them one by one.
+    # Passed by name, which works from both organisations: `secrets: inherit` doesn't reach a
+    # workflow in another organisation without an enterprise.
     secrets:
-      REVIEW_APP_PRIVATE_KEY:
-        required: false
       ATLASSIAN_CLIENT_SECRET:
         required: false
 
@@ -66,11 +64,12 @@ jobs:
     timeout-minutes: 30
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      # A new push cancels a review of the old one. A review asked for with the label waits for one
+      # that's running instead: cancelling it would leave a required check without a result.
+      cancel-in-progress: ${{ github.event.action != 'labeled' }}
     steps:
       - uses: redbubble/claude-code-reviews@master
         with:
-          app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
           atlassian-client-secret: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
           model: ${{ inputs.model }}
           max-findings: ${{ inputs.max-findings }}

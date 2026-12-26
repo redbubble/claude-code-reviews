@@ -6,8 +6,7 @@
   makes any token or starts Claude, even if the secrets have been made available there.
 - **Every repository passes its secrets to this action.** Anyone who can push to `master` here
   can read them, and use the review's logins, in every repository that follows `master`. `master`
-  is protected: a change needs a pull request approved by a code owner. A repository that needs more
-  control can [pin the logic](configuration.md#pinning-the-logic) to a commit it has read.
+  is protected: a change needs a pull request approved by a code owner.
 - **The actions this one uses are pinned to commit SHAs.** `actions/checkout`,
   `actions/create-github-app-token` and `anthropics/claude-code-action` all run with the
   secrets. A tag such as `@v1` can be moved to other code by whoever controls that repository,
@@ -22,11 +21,17 @@
   wheel of its version, and pip installs with `--require-hashes` and `--no-deps`, so a wheel
   uploaded to the release later, or a new dependency, is refused. Dependabot proposes updates for
   these too.
-- **The app's private key is the sensitive part.** Anyone holding it can read every repository in
-  both organisations. Org secrets are readable by any workflow in a repository that can access
-  them, including a `pull_request` workflow on a branch someone just pushed. Limit
-  `REVIEW_APP_PRIVATE_KEY` to the repositories that use the review where practical, and rotate it
-  (generate a new key, update both org secrets, delete the old key) if it may have leaked.
+- **Runs of the reusable workflow don't have the app's private key.** Anyone holding it could read
+  every repository in both organisations. It's in AWS KMS, which signs the app's logins and never
+  gives the key out. A run exchanges its GitHub OIDC token for a role that can only sign
+  (`scripts/app-token.py`).
+- **Only `review.yml` on `master` can sign.** AWS gives that role to pull request runs in either
+  organisation whose job is that file's. A repository's workflow chooses its inputs but can't change
+  or add steps to its job, so someone who can edit a workflow can start a review, but can't sign or
+  get the app's tokens in a job of their own. Whoever can change `master` here can.
+- **Repositories that still call the action as a step do have a key**, in the organisation secret
+  `REVIEW_APP_PRIVATE_KEY`, which any workflow that can read it can use. It goes once they've
+  [moved](configuration.md#moving-from-the-action-step).
 - **The Datadog API key never reaches Claude.** Only the last step, after the review, gets it,
   in exchange for the job's GitHub OIDC token, and it only sends to `api.datadoghq.com`. A
   leaked key can send data to Datadog but can't read anything from it. Datadog manages the exchanged
@@ -89,17 +94,17 @@
   - **The logins go by where the workflow runs, not whose action it is.** GitHub signs each OIDC
     token and sets its `repository_owner` to the calling repository's owner, also for a reusable
     workflow or a fork of this repository. The Claude API rule only accepts `redbubble` and
-    `TeePublic`, and Datadog's mappings only accept those organisations' numeric IDs, so both refuse
-    anyone else's run.
-  - **Secrets come from the caller too.** Another owner's run has no `REVIEW_APP_PRIVATE_KEY`, so it
-    can't read the rules or our repositories. GitHub bills its runner minutes to that owner.
+    `TeePublic`, and AWS and Datadog only accept those organisations' numeric IDs, so all three refuse
+    anyone else's run. So it can't log in as the review's app, or read the rules or our repositories.
+  - **Secrets come from the caller too.** Another owner's run has none of ours. GitHub bills its
+    runner minutes to that owner.
   - **A pull request from a fork gets no OIDC token** in a public repository, whatever the
     workflow's permissions. `pull_request_target`, `workflow_run` and `issue_comment` workflows do
     run with the base repository's own permissions, so never give one `id-token: write` if it runs
     code or input from outside.
 
   Two things keep this true. Never accept a token for its `job_workflow_ref` alone: it names this
-  repository's reusable workflow whoever calls it. And the Claude API rule matches the organisations
+  repository's reusable workflow whoever calls it, so AWS checks the organisation's ID too. And the Claude API rule matches the organisations
   by name, so before renaming one, change the rule: someone else could then take the old name.
 - **Any workflow in our organisations can use the Claude API login.** The rule checks only the
   organisation, not the repository, its visibility, the workflow or the branch. So anyone who can
@@ -151,13 +156,13 @@
   can be slow to show a push in the pull request: the step reads it 4 times over 15 seconds, and
   if the run for the new head still fails, re-run it.
 - **The read-only tokens are in Claude's environment**, so the helpers it runs can use them. The
-  GitHub tokens expire within an hour and are revoked when the job ends. The Atlassian access
-  token isn't revoked: it lasts its full hour.
+  app's tokens expire within an hour, and are revoked once the review step or the job ends. The Atlassian
+  access token isn't revoked: it lasts its full hour.
 - **The Atlassian client secret never reaches Claude.** Only the hour-long access token made from
   it does, so a leaked token reads what `claude-review-readers` can see for an hour at most.
-  Keep that group's access to what reviews need. The client secret is long-lived: like
-  `REVIEW_APP_PRIVATE_KEY`, any workflow that can read the org secret can use it, so limit its
-  repository access the same way, and replace it if it may have leaked.
+  Keep that group's access to what reviews need. The client secret is long-lived, and any
+  workflow that can read the org secret can use it, so limit it to the repositories that use the
+  review where practical, and replace it if it may have leaked.
 
 ## Why `gh-read`
 

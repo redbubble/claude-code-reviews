@@ -32,17 +32,14 @@ jobs:
     # A run from a label reports as another check, so no label can pass a required claude-review.
     name: ${{ github.event.action == 'labeled' && 'claude-review-requested' || 'claude-review' }}
     if: github.event.action != 'labeled' || github.event.label.name == 'claude-review'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    concurrency:
-      group: claude-review-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    steps:
-      - uses: redbubble/claude-code-reviews@master
-        with:
-          app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
-          atlassian-client-secret: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
+    uses: redbubble/claude-code-reviews/.github/workflows/review.yml@master
+    secrets:
+      ATLASSIAN_CLIENT_SECRET: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
 ```
+
+Keep the file's name: Datadog only accepts metrics from a workflow with this one. The job itself is in
+[the reusable workflow](docs/configuration.md#the-reusable-workflow) it calls. A repository whose
+workflow still has `steps:` should [move to it](docs/configuration.md#moving-from-the-action-step).
 
 Then:
 
@@ -70,8 +67,9 @@ This relies on the one-time setup in [CI Bootstrapping](docs/bootstrapping.md). 
 `id-token: write`, the review authenticates to the Claude API with
 [workload identity federation](docs/configuration.md#workload-identity-federation), and the run's
 metrics get their Datadog API key [the same way](docs/metrics.md#the-api-key), so there are no API
-key secrets. That covers Dependabot's runs too. Runs GitHub gives no OIDC token to, such as fork
-pull requests', can't be reviewed.
+key secrets. The review's GitHub App works the same way: AWS KMS holds its private key, and signs
+its login for the run. That covers Dependabot's runs too. Runs GitHub gives no OIDC token to, such as
+fork pull requests', can't be reviewed.
 
 ### Pull requests that aren't reviewed
 
@@ -79,8 +77,7 @@ Pull requests that only hold an architecture decision record aren't reviewed: th
 the PR instead. A PR counts as one when its branch name starts with `adr-`, it's against the
 repository's default branch, and every file it changes, including a renamed file's old name, is
 under `docs/adr/`. Any other change from an `adr-` branch is reviewed as usual. A PR the review
-skips still passes the `claude-review` check (`claude-review / review` with the
-[reusable workflow](docs/configuration.md#the-reusable-workflow-redbubble-only)), so a required check doesn't block it. So the pass
+skips still passes the `claude-review / review` check, so a required check doesn't block it. So the pass
 isn't mistaken for a review, the skip also posts one comment on the PR saying why. Later skips
 update that comment rather than adding another, and it stays after a review runs, as a record of
 the skip. A skipped draft gets no comment: it's reviewed once it's marked ready.
@@ -150,7 +147,7 @@ Changes merged to `master`, here or in the rules repository, reach every reposit
 
 | Page | What's in it |
 | --- | --- |
-| [Configuring the workflow](docs/configuration.md) | Asking for a review with the label, reviewing only when asked, pinning the logic or the rules, the model, the findings limit, reviewing a bot's pushes, resolving earlier findings, and the reusable workflow for redbubble repositories. |
+| [Configuring the workflow](docs/configuration.md) | Asking for a review with the label, reviewing only when asked, pinning the rules, the model, the findings limit, reviewing a bot's pushes, resolving earlier findings, and the reusable workflow. |
 | [Dependabot pull requests](docs/dependabot.md) | Why they're skipped by default, and how to review them. |
 | [Findings record](docs/findings.md) | The `findings.json` artifact each review uploads for other tools, its schema, and the markers on the comments. |
 | [Metrics in Datadog](docs/metrics.md) | What each run sends to Datadog, and how it's tagged. |
