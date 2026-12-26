@@ -1,0 +1,56 @@
+# Runs the tests of the action's own steps, wrappers and isolation from the pull request's
+# checkout. None of them needs a secret. The findings scripts have their own workflow,
+# findings-schema.yml.
+
+name: Script tests
+
+on:
+  # No path filter: this check is required, and a pull request it never ran on could not merge.
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  # The branch protection of master requires this check by this name.
+  script-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Each test runs even if an earlier one failed, so one run shows every failure.
+      - name: Command wrappers
+        if: ${{ !cancelled() }}
+        run: scripts/test-wrappers.sh
+
+      - name: Which pull requests are reviewed
+        if: ${{ !cancelled() }}
+        run: scripts/test-scope.sh
+
+      - name: Metrics
+        if: ${{ !cancelled() }}
+        run: scripts/test-metrics.sh
+
+      - name: Git isolation
+        if: ${{ !cancelled() }}
+        run: scripts/test-git-isolation.sh
+
+      # With the Claude Code version the pinned claude-code-action installs, so an update of that
+      # action is tested with the version it brings.
+      - name: Configuration isolation
+        if: ${{ !cancelled() }}
+        run: |
+          sha=$(grep -oE 'anthropics/claude-code-action@[0-9a-f]{40}' action.yml | cut -d@ -f2)
+          version=$(curl -fsSL --retry 3 "https://raw.githubusercontent.com/anthropics/claude-code-action/$sha/src/entrypoints/run.ts" \
+            | sed -nE 's/^ *const claudeCodeVersion = "([0-9]+\.[0-9]+\.[0-9]+)";$/\1/p')
+          if [ -z "$version" ]; then
+            echo "::error::Can't find the Claude Code version claude-code-action@$sha installs. Has its run.ts changed?"
+            exit 1
+          fi
+          npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund "@anthropic-ai/claude-code@$version"
+          CLAUDE="$RUNNER_TEMP/claude/node_modules/.bin/claude" scripts/test-config-isolation.sh

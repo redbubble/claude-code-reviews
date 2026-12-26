@@ -50,9 +50,11 @@
   `scripts/test-scope.sh`, and add a case for anything new it skips or reviews.
 - After changing the metrics step in `action.yml`, run `scripts/test-metrics.sh`.
 - After changing the review step's `env` in `action.yml`, run `scripts/test-git-isolation.sh`.
-- After changing `claude_args` in `action.yml`, or before merging a claude-code-action update, run
-  `scripts/test-config-isolation.sh`, with the Claude Code version the action installs (the
-  script says how).
+- After changing `claude_args` in `action.yml`, run `scripts/test-config-isolation.sh`, with the
+  Claude Code version the action installs (the script says how).
+- The Script tests workflow runs these five scripts on every pull request, and `master` requires it
+  to pass. It tests configuration isolation with the Claude Code version the pinned
+  claude-code-action installs, so it covers an update of that action too.
 - The findings record is a contract other services read. A change that breaks a reader of
   version 1 (a field removed or renamed, a narrower type, a new enum value) needs a new
   `findings.v2.schema.json` and `schema_version`. Keep the schema to keywords that both draft
