@@ -5,8 +5,10 @@ A GitHub Action that reviews pull requests in Articore repositories with Claude 
 This repository holds the logic: the action, its helper commands and the local runner. The review
 rules are in the private
 [redbubble/claude-code-reviews-rules](https://github.com/redbubble/claude-code-reviews-rules),
-and so are the architecture decision records for both repositories. The action is built for
-Articore's repositories, and won't work elsewhere: it needs our GitHub App, secrets and rules.
+and so are the [architecture decision records](https://github.com/redbubble/claude-code-reviews-rules/tree/master/docs/adr).
+[The whole system](https://github.com/redbubble/claude-code-reviews-handler/blob/master/docs/system.md),
+also private, shows what else acts on a review. The action is built for Articore's repositories, and
+won't work elsewhere: it needs our GitHub App, secrets and rules.
 
 ## Usage
 
