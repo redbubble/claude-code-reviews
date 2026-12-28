@@ -7,12 +7,11 @@
 - **Every repository passes its secrets to this action.** Anyone who can push to `master` here
   can read them, and use the review's logins, in every repository that follows `master`. `master`
   is protected: a change needs a pull request approved by a code owner.
-- **The actions this one uses are pinned to commit SHAs.** `actions/checkout`,
-  `actions/create-github-app-token` and `anthropics/claude-code-action` all run with the
-  secrets. A tag such as `@v1` can be moved to other code by whoever controls that repository,
-  and that code would then run in every review. A SHA can't be moved. Dependabot
-  (`.github/dependabot.yml`) proposes updates as pull requests. Before merging one for
-  claude-code-action, check which tools its tag mode adds (`src/modes/tag/index.ts`) against
+- **The actions this one uses are pinned to commit SHAs.** `actions/checkout` and
+  `anthropics/claude-code-action` both run with the secrets. A tag such as `@v1` can be moved to
+  other code by whoever controls that repository, and that code would then run in every review. A
+  SHA can't be moved. Dependabot (`.github/dependabot.yml`) proposes updates as pull requests.
+  Before merging one for claude-code-action, check which tools its tag mode adds (`src/modes/tag/index.ts`) against
   `--disallowedTools` in `action.yml`: tag mode once added `git diff` and `git log`, which write
   files with `--output`.
 - **So are `actions/upload-artifact` and the findings validator's Python packages.** The
