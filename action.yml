@@ -371,7 +371,8 @@ runs:
         echo "token=$token" >> "$GITHUB_OUTPUT"
 
     # The model goes into claude_args, which the action splits shell-style, so a value with spaces
-    # would add flags such as --allowedTools. Allow a single model ID only. max-findings goes into
+    # would add flags such as --allowedTools. Allow a single model ID only, and warn about one below
+    # Opus. It also goes into the prompt, for the summary to name. max-findings goes into
     # the prompt, so allow a number only. allowed-bots goes to claude-code-action, where '*'
     # would let any App start a review, so allow a list of logins only.
     #
@@ -388,6 +389,11 @@ runs:
       run: |
         re='^[A-Za-z0-9][][A-Za-z0-9._:/@-]*$'
         [[ $MODEL =~ $re ]] || { echo "::error::model isn't a single model ID"; exit 1; }
+        case $(tr '[:upper:]' '[:lower:]' <<< "$MODEL") in
+          *sonnet* | *haiku*)
+            echo "::warning title=Model not recommended for reviews::This review uses a model below Opus, which may not follow all the review rules, so findings or labels may be missing. Remove the model input to use the default."
+            ;;
+        esac
         if [ -n "$MAX_FINDINGS" ] && ! [[ $MAX_FINDINGS =~ ^[1-9][0-9]{0,2}$ ]]; then
           echo "::error::max-findings isn't a number from 1 to 999"
           exit 1
@@ -498,6 +504,7 @@ runs:
           PR NUMBER: ${{ github.event.pull_request.number }}
           HEAD SHA: ${{ steps.scope.outputs.head_sha }}
           MAX FINDINGS: ${{ inputs.max-findings || 'not set' }}
+          MODEL: ${{ inputs.model }}
 
           You are a code review specialist running in CI for an Articore repository.
 

@@ -99,12 +99,17 @@ which fails to start if it's passed a secret it doesn't list.
 
 ## Choosing the model
 
-The review uses `claude-opus-5-5`. To use another model, add `model` with a model ID:
+The review uses the default set in [`action.yml`](../action.yml). To use another model, add
+`model` with a model ID from [Anthropic's list of models](https://platform.claude.com/docs/en/models/overview):
 
 ```yaml
     with:
-      model: claude-sonnet-5-5
+      model: <model ID>
 ```
+
+**We don't recommend using anything less than Opus.** Smaller models may not follow all the review
+rules, so findings or labels may be missing. Use the default unless you have a reason not to. The
+action prints a warning if you choose a smaller model, but still runs the review.
 
 The value is pasted into `claude_args`, which the action splits into separate flags, so the
 review fails unless it's a single model ID with no spaces or quotes. Otherwise it could add flags
