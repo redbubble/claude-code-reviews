@@ -1,63 +1,47 @@
 # Configuring the workflow
 
-Each of these is a change to the workflow in [Usage](../README.md#usage), made through a pull request like any
-other workflow change.
+Each of these is a change to the workflows in [Usage](../README.md#usage), made through a pull request like any
+other workflow change. If a repository has both, set the same inputs in each.
 
 ## Asking for a review with the label
 
-The workflow in [Usage](../README.md#usage) reviews automatically, and also when someone adds the
-`claude-review` label, which reviews a draft or a Dependabot pull request too. To ask again, remove
-the label and add it again. A workflow set up before this was in Usage needs two changes: `labeled`
-in `types:`, and the job's `name:` and `if:`:
+With `claude-code-review-requested.yml` from [Usage](../README.md#usage), adding the `claude-review`
+label to a pull request starts a review, even of a draft or a Dependabot pull request. To ask again,
+remove the label and add it again.
 
-```yaml
-on:
-  pull_request:
-    types: [opened, synchronize, ready_for_review, reopened, labeled]
-
-jobs:
-  claude-review:
-    name: ${{ github.event.action == 'labeled' && 'claude-review-requested' || 'claude-review' }}
-    if: github.event.action != 'labeled' || github.event.label.name == 'claude-review'
-    # ...the rest of the job as in the README's Usage
-```
-
-Keep both lines. Without the `if:`, any label starts a review. Without the `name:`, any other label
-may pass a required check without a review, as GitHub counts a job its `if:` skips as passed. With
-it:
-
-- A review from the label reports as `claude-review-requested / review`, and never changes the
-  `claude-review / review` check. So it doesn't hold up a merge that check already allows, such as a
-  Dependabot pull request's. Don't make `claude-review-requested / review` required: it only reports
-  when someone adds the label.
-- Any other label adds a skipped check to the pull request, named after the whole `name:`
-  expression, as GitHub doesn't evaluate it for a skipped job. It's harmless.
-- Adding the label while a review is running doesn't cancel it: the new review waits for it to
-  finish. A push cancels either.
+- **Keep the `if:`.** Without it, any label starts a review.
+- **Don't make its check, `claude-review-requested / review`, required.** It only reports when someone
+  adds the label, so every other pull request would wait for it.
+- **It never changes the `claude-review / review` check**, so it can't pass or hold up a merge that
+  needs that one.
+- **Any other label adds a skipped check** to the pull request. It's harmless.
+- **It doesn't cancel a review that's running.** The new review waits for it to finish. A push that
+  starts an automatic review cancels either.
 
 ## Reviewing only when asked
 
-To review a pull request only when someone asks for it, replace the `on:` block with a `labeled`
-trigger, and skip every other label:
+To review a pull request only when someone asks for it, add `claude-code-review-requested.yml` from
+[Usage](../README.md#usage) without `claude-code-review.yml`.
 
-```yaml
-on:
-  pull_request:
-    types: [labeled]
+A later push isn't reviewed until someone removes the label and adds it again. That includes a push
+from the follow-up fixer, so its fixes aren't checked until then.
 
-jobs:
-  claude-review:
-    if: github.event.label.name == 'claude-review'
-    # ...the rest of the job as in the README's Usage
-```
+A required check needs `claude-code-review.yml`, where every push is reviewed.
 
-Add the `claude-review` label to a pull request to review it, draft or not. To review a later
-push, remove the label and add it again. The `if:` matters: without it, adding any other label
-starts a review.
+## Splitting a workflow that has both triggers
 
-Don't make the review's check required with this workflow. A pull request nobody asks to review
-never gets it, and a pass may be for an older push.
-A required check needs the workflow in [Usage](../README.md#usage), where every push is reviewed.
+Usage used to have both triggers in `claude-code-review.yml`, with `labeled` in its `types:`. That
+still works, unless `claude-review / review` is a required check. For a required check, GitHub counts
+only the newest run of each workflow file. Any label starts a newer run without that check, so GitHub
+waits for it again and blocks the merge until the next push.
+
+Split the workflow before making the check required:
+
+1. In `claude-code-review.yml`, remove `labeled` from `types:`, and the job's `name:` and `if:`.
+2. Add `claude-code-review-requested.yml` from [Usage](../README.md#usage), with the same inputs under
+   `with:` as the first file, if it has any.
+
+The checks keep their names, so branch protection doesn't change.
 
 ## Pinning the logic
 
@@ -189,7 +173,8 @@ permissions, which are the most the job's token gets.
 - **Secrets are passed by name.** `secrets: inherit` doesn't work from TeePublic: GitHub only passes
   secrets that way within an organisation, or an enterprise, which we don't have. It would also
   give `review.yml` every secret the repository can read.
-- **The check is named `claude-review / review`**: your job, then the job in `review.yml`.
+- **The checks are named `claude-review / review` and `claude-review-requested / review`**: your job,
+  then the job in `review.yml`.
 
 ### Moving from the action step
 

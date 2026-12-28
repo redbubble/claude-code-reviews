@@ -24,8 +24,8 @@ under Dependabot. Dependabot's later pushes are skipped again: to review one, as
 
 | How | Needs | Check |
 | --- | --- | --- |
-| Convert the pull request to a draft, then mark it *Ready for review* | `ready_for_review` in the workflow's `types:`, as every automatic workflow from [Usage](../README.md#usage) has | `claude-review / review`, so a required check waits for the review |
-| Add the `claude-review` label. To ask again, remove it and add it again | The label trigger: see [Asking for a review with the label](configuration.md#asking-for-a-review-with-the-label), or [Reviewing only when asked](configuration.md#reviewing-only-when-asked) for a workflow with nothing else | `claude-review-requested / review`, which doesn't hold up a merge, or `claude-review / review` in a label-only workflow |
+| Convert the pull request to a draft, then mark it *Ready for review* | `ready_for_review` in the workflow's `types:`, as `claude-code-review.yml` from [Usage](../README.md#usage) has | `claude-review / review`, so a required check waits for the review |
+| Add the `claude-review` label. To ask again, remove it and add it again | `claude-code-review-requested.yml` from [Usage](../README.md#usage): see [Asking for a review with the label](configuration.md#asking-for-a-review-with-the-label) | `claude-review-requested / review`, which doesn't hold up a merge |
 
 Only a person marking it ready counts, not a bot. If the run fails with no Claude API credential,
 the branch may be from before the workflow had `id-token: write`: the run uses the workflow in the

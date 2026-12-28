@@ -110,7 +110,8 @@
   organisation, not the repository, its visibility, the workflow or the branch. So anyone who can
   push a workflow to one of our repositories, or an action one uses in a job with
   `id-token: write`, can get a Claude API token for the review's workspace. We accept that for our
-  own people. Datadog's mappings are narrower: only `claude-code-review.yml`, on pull requests.
+  own people. Datadog's mappings are narrower: only `claude-code-review.yml`
+  and `claude-code-review-requested.yml`, on pull requests.
 - **Claude can't read its environment, where the tokens are.** `action.yml` denies
   `Read` under `/proc`, which also covers `Glob`, `Grep` and symlinks to it, and `gh` and `gh-read`
   refuse a `--jq` program that reads the environment. Keep it that way for any tool you add: a

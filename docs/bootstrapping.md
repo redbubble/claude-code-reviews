@@ -165,7 +165,7 @@ the details.
    | `ref` | `refs/pull/[0-9]+/merge` |
    | `repository_owner_id` | `131069` for redbubble, `954318` for TeePublic |
    | `runner_environment` | `github-hosted` |
-   | `workflow_ref` | `redbubble/[^/@]+/\.github/workflows/claude-code-review\.yml@refs/pull/[0-9]+/merge`, or the same starting with `TeePublic/` |
+   | `workflow_ref` | `redbubble/[^/@]+/\.github/workflows/claude-code-review(-requested)?\.yml@refs/pull/[0-9]+/merge`, or the same starting with `TeePublic/` |
 
 3. **Put the *Org UUID*** from the top of that page in the `DD_ORG:` line of
    [`action.yml`](../action.yml). It isn't secret, and it's the only Datadog value the action needs.
