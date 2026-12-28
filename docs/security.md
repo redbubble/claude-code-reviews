@@ -21,7 +21,7 @@
   wheel of its version, and pip installs with `--require-hashes` and `--no-deps`, so a wheel
   uploaded to the release later, or a new dependency, is refused. Dependabot proposes updates for
   these too.
-- **Runs of the reusable workflow don't have the app's private key.** Anyone holding it could read
+- **No run or repository has the app's private key.** Anyone holding it could read
   every repository in both organisations. It's in AWS KMS, which signs the app's logins and never
   gives the key out. A run exchanges its GitHub OIDC token for a role that can only sign
   (`scripts/app-token.py`).
@@ -29,9 +29,6 @@
   organisation whose job is that file's. A repository's workflow chooses its inputs but can't change
   or add steps to its job, so someone who can edit a workflow can start a review, but can't sign or
   get the app's tokens in a job of their own. Whoever can change `master` here can.
-- **Repositories that still call the action as a step do have a key**, in the organisation secret
-  `REVIEW_APP_PRIVATE_KEY`, which any workflow that can read it can use. It goes once they've
-  [moved](configuration.md#moving-from-the-action-step).
 - **The Datadog API key never reaches Claude.** Only the last step, after the review, gets it,
   in exchange for the job's GitHub OIDC token, and it only sends to `api.datadoghq.com`. A
   leaked key can send data to Datadog but can't read anything from it. Datadog manages the exchanged

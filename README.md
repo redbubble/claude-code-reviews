@@ -70,7 +70,7 @@ Keep the two triggers in separate files: in one file, adding any label can
 [block a pull request from merging](docs/configuration.md#splitting-a-workflow-that-has-both-triggers).
 Keep the files' names too: Datadog only accepts metrics from workflows with these. The job itself is in
 [the reusable workflow](docs/configuration.md#the-reusable-workflow) they call. A repository whose
-workflow still has `steps:` should [move to it](docs/configuration.md#moving-from-the-action-step).
+workflow still has `steps:` must [move to it](docs/configuration.md#moving-from-the-action-step).
 
 Then:
 

@@ -59,11 +59,6 @@ repositories that call [`review.yml`](../.github/workflows/review.yml) at `maste
 [KMS signing](https://github.com/redbubble/claude-code-reviews-handler/blob/master/docs/kms-signing.md)
 in the handler repository explains how signing works, and how to replace a key.
 
-Repositories that still [call the action as a step](configuration.md#moving-from-the-action-step) use
-another of the app's private keys, from the organisation secret `REVIEW_APP_PRIVATE_KEY` (under
-*Dependabot* too, for those that set `review-dependabot`). Once none do, delete the secrets, then
-that key in the app's settings.
-
 ## 4. Allow the actions
 
 If an organisation restricts which actions can run (*Settings → Actions → General*), allow

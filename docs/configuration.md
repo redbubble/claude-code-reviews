@@ -92,10 +92,8 @@ such as a cloud role. Claude never gets it: see [Security notes](security.md).
 are sent. The same goes for runs GitHub gives no OIDC token to even with it, such as fork pull
 requests'. Dependabot's runs do get one.
 
-**A workflow that calls the action as a step** may still pass `anthropic-api-key` or
-`datadog-api-key`. The action no longer has those inputs: GitHub warns about them on each run, and
-they do nothing. They go when it [moves to the reusable workflow](#moving-from-the-action-step),
-which fails to start if it's passed a secret it doesn't list.
+**Don't pass `anthropic-api-key` or `datadog-api-key`.** Older workflows did. The
+[reusable workflow](#the-reusable-workflow) fails to start if it's passed a secret it doesn't list.
 
 ## Choosing the model
 
@@ -183,9 +181,9 @@ permissions, which are the most the job's token gets.
 
 ### Moving from the action step
 
-A workflow with `steps:` that `uses: redbubble/claude-code-reviews` needs the App's private key, as
-AWS only lets `review.yml` sign. It keeps working for now, but it stops when we delete the
-`REVIEW_APP_PRIVATE_KEY` secret. That includes one pinned to a commit. To move:
+A workflow with `steps:` that `uses: redbubble/claude-code-reviews` no longer works, even pinned to a
+commit. It needed the App's private key, which we've revoked, and AWS only lets `review.yml` sign. To
+move:
 
 1. Replace the job with the one in [Usage](../README.md#usage), keeping the repository's own triggers
    and permissions. Move its inputs under the job's `with:`, except `app-private-key`,
