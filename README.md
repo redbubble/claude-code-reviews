@@ -12,14 +12,22 @@ won't work elsewhere: it needs our GitHub App, secrets and rules.
 
 ## Usage
 
-Add `.github/workflows/claude-code-review.yml` to the repository:
+Add one or both of these workflows to the repository, depending on when you want reviews:
+
+| Reviews | Add | Check you can make required |
+| --- | --- | --- |
+| Automatic, and when someone asks (recommended) | Both files | `claude-review / review` |
+| Automatic only | `claude-code-review.yml` | `claude-review / review` |
+| Only when someone asks | `claude-code-review-requested.yml` | None |
+
+**Automatic reviews**, in `.github/workflows/claude-code-review.yml`:
 
 ```yaml
 name: Claude Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened, labeled]
+    types: [opened, synchronize, ready_for_review, reopened]
 
 permissions:
   contents: read
@@ -29,16 +37,39 @@ permissions:
 
 jobs:
   claude-review:
-    # A run from a label reports as another check, so no label can pass a required claude-review.
-    name: ${{ github.event.action == 'labeled' && 'claude-review-requested' || 'claude-review' }}
-    if: github.event.action != 'labeled' || github.event.label.name == 'claude-review'
     uses: redbubble/claude-code-reviews/.github/workflows/review.yml@master
     secrets:
       ATLASSIAN_CLIENT_SECRET: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
 ```
 
-Keep the file's name: Datadog only accepts metrics from a workflow with this one. The job itself is in
-[the reusable workflow](docs/configuration.md#the-reusable-workflow) it calls. A repository whose
+**Reviews someone asks for** by adding the `claude-review` label, in
+`.github/workflows/claude-code-review-requested.yml`:
+
+```yaml
+name: Claude Code Review (requested)
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+  id-token: write
+
+jobs:
+  claude-review-requested:
+    if: github.event.label.name == 'claude-review'
+    uses: redbubble/claude-code-reviews/.github/workflows/review.yml@master
+    secrets:
+      ATLASSIAN_CLIENT_SECRET: ${{ secrets.ATLASSIAN_CLIENT_SECRET }}
+```
+
+Keep the two triggers in separate files: in one file, adding any label can
+[block a pull request from merging](docs/configuration.md#splitting-a-workflow-that-has-both-triggers).
+Keep the files' names too: Datadog only accepts metrics from workflows with these. The job itself is in
+[the reusable workflow](docs/configuration.md#the-reusable-workflow) they call. A repository whose
 workflow still has `steps:` should [move to it](docs/configuration.md#moving-from-the-action-step).
 
 Then:
@@ -49,11 +80,11 @@ Then:
 2. Add a `CODEOWNERS` entry covering `REVIEW.md` and `.github/workflows/`, so changes that weaken
    the review need an owner's approval.
 3. Open a pull request. The review runs on that PR, so you can check the setup works before
-   merging.
+   merging. If you only added `claude-code-review-requested.yml`, add the label to start it.
 
-With this workflow, a review runs when a PR is opened, reopened, marked ready for review, or
-pushed to, and a new push cancels a review still running on the previous one. Adding the
-`claude-review` label also starts one (see
+With the automatic workflow, a review runs when a PR is opened, reopened, marked ready for review, or
+pushed to, and a new push cancels a review still running on the previous one. With the other one,
+adding the `claude-review` label starts a review (see
 [Asking for a review with the label](docs/configuration.md#asking-for-a-review-with-the-label)). Changing a PR's
 base branch doesn't start one: the check keeps the result of the review against the old base,
 whose diff may have been much smaller. After changing the base, push a commit, or close and reopen

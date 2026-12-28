@@ -25,7 +25,7 @@ The review itself isn't affected. The usual reasons:
     -F use_default=true -F use_immutable_subject=true
   ```
 - **A workflow file with another name.** The mappings only accept
-  `.github/workflows/claude-code-review.yml`.
+  `.github/workflows/claude-code-review.yml` and `.github/workflows/claude-code-review-requested.yml`.
 - **A self-hosted runner.** The mappings only accept GitHub-hosted ones.
 - **A workflow without `id-token: write`**, so GitHub gives the run no OIDC token. The review
   fails too.

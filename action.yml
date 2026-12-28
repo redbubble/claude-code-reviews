@@ -231,7 +231,7 @@ runs:
                 and .commit.verification.verified == true] | @tsv') || commits=
           listed=$(grep -c . <<<"$commits") || listed=0
           if [ "$listed" -gt 0 ] && [ "$listed" = "$commit_count" ] && ! grep -qv '^true$' <<<"$commits"; then
-            echo "::notice::Opened by Dependabot, so not reviewed. To review it, convert it to a draft, then mark it ready for review. If the workflow has the label trigger, adding the review label works too. To review every Dependabot pull request, set review-dependabot: true"
+            echo "::notice::Opened by Dependabot, so not reviewed. To review it, convert it to a draft, then mark it ready for review. If the repository has a workflow with the label trigger, adding the review label works too. To review every Dependabot pull request, set review-dependabot: true"
             echo run=false >> "$GITHUB_OUTPUT"
             echo skip=dependabot >> "$GITHUB_OUTPUT"
             exit 0
