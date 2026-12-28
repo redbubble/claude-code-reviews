@@ -63,8 +63,8 @@ in the handler repository explains how signing works, and how to replace a key.
 
 If an organisation restricts which actions can run (*Settings → Actions → General*), allow
 `redbubble/claude-code-reviews`, `redbubble/claude-code-reviews/.github/workflows/review.yml`,
-`anthropics/claude-code-action`, `actions/checkout`, `actions/create-github-app-token` and
-`actions/upload-artifact` (for the [findings record](findings.md)).
+`anthropics/claude-code-action`, `actions/checkout` and `actions/upload-artifact` (for the
+[findings record](findings.md)).
 
 ## 5. Atlassian service account
 

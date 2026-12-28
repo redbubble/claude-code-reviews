@@ -17,13 +17,6 @@ author: Articore
 # it keeps credentials and tokens against the Read denies in the review step (docs/security.md).
 
 inputs:
-  app-private-key:
-    description: >-
-      Private key of the review GitHub App (claude-code-review-org-reader). Only for a repository
-      that still calls this action as a step, until it moves to the reusable workflow
-      (.github/workflows/review.yml), which signs the App's logins with AWS KMS instead.
-    required: false
-    default: ''
   atlassian-client-secret:
     description: >-
       Client secret of the Atlassian service account's OAuth credential. Without it, the review
@@ -283,7 +276,7 @@ runs:
     # redbubble/claude-code-reviews-deploy). None of the values below is a secret.
     # scripts/test-app-token.py tests the script.
     - id: app-token
-      if: steps.scope.outputs.run == 'true' && inputs.app-private-key == ''
+      if: steps.scope.outputs.run == 'true'
       shell: bash
       env:
         APP_CLIENT_ID: Iv23lituGw4b66z7qu3p
@@ -292,32 +285,13 @@ runs:
         APP_SIGNER_ROLE: arn:aws:iam::202808813459:role/claude-code-reviews-reviewer-role-production
       run: python3 -I "$GITHUB_ACTION_PATH/scripts/app-token.py" create rb=redbubble tp=teepublic >> "$GITHUB_OUTPUT"
 
-    # The same tokens for a repository that still passes the App's private key, because it calls this
-    # action as a step, which AWS doesn't let sign. Remove these two steps and the input once every
-    # repository calls review.yml. The app is identified by its client ID (not secret), which
-    # create-github-app-token prefers to the deprecated app ID.
-    - id: rb-token
-      if: steps.scope.outputs.run == 'true' && inputs.app-private-key != ''
-      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-      with:
-        client-id: Iv23lituGw4b66z7qu3p
-        private-key: ${{ inputs.app-private-key }}
-        owner: redbubble
-    - id: tp-token
-      if: steps.scope.outputs.run == 'true' && inputs.app-private-key != ''
-      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-      with:
-        client-id: Iv23lituGw4b66z7qu3p
-        private-key: ${{ inputs.app-private-key }}
-        owner: teepublic
-
     # The review rules. Checked out after the PR, so they replace anything the PR puts at this path.
     - if: steps.scope.outputs.run == 'true'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: redbubble/claude-code-reviews-rules
         ref: ${{ inputs.rules-ref }}
-        token: ${{ steps.app-token.outputs.rb || steps.rb-token.outputs.token }}
+        token: ${{ steps.app-token.outputs.rb }}
         path: .claude-code-reviews
         fetch-depth: 1
         persist-credentials: false
@@ -476,8 +450,8 @@ runs:
       # gh-review-threads acts on.
       env:
         REVIEW_PR: ${{ github.event.pull_request.number }}
-        RB_READ_TOKEN: ${{ steps.app-token.outputs.rb || steps.rb-token.outputs.token }}
-        TP_READ_TOKEN: ${{ steps.app-token.outputs.tp || steps.tp-token.outputs.token }}
+        RB_READ_TOKEN: ${{ steps.app-token.outputs.rb }}
+        TP_READ_TOKEN: ${{ steps.app-token.outputs.tp }}
         ATLASSIAN_READ_TOKEN: ${{ steps.atlassian-token.outputs.token }}
         GIT_DIR: ${{ github.workspace }}/.git
         GIT_WORK_TREE: ${{ github.workspace }}
@@ -571,9 +545,9 @@ runs:
           --disallowedTools 'Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git rm:*),Bash(*git-push.sh:*),Read(//proc/**),Read(/${{ github.workspace }}/.git/**),Read(/${{ runner.temp }}/**)'
           ${{ steps.findings-schema.outputs.schema != '' && format('--json-schema ''{0}''', steps.findings-schema.outputs.schema) || '' }}
 
-    # The app-token step's tokens, which nothing after the review uses (create-github-app-token
-    # revokes its own when the job ends). Also when an earlier step failed or the run was cancelled.
-    # Never fails the job: a token that isn't revoked expires within an hour.
+    # The app-token step's tokens, which nothing after the review uses. Also when an earlier step
+    # failed or the run was cancelled. Never fails the job: a token that isn't revoked expires within
+    # an hour.
     - if: always() && steps.app-token.outcome != 'skipped'
       continue-on-error: true
       shell: bash
