@@ -178,7 +178,7 @@ Changes merged to `master`, here or in the rules repository, reach every reposit
 
 | Page | What's in it |
 | --- | --- |
-| [Configuring the workflow](docs/configuration.md) | Asking for a review with the label, reviewing only when asked, pinning the rules, the model, the findings limit, reviewing a bot's pushes, resolving earlier findings, and the reusable workflow. We don't recommend using anything less than Opus. |
+| [Configuring the workflow](docs/configuration.md) | Asking for a review with the label, reviewing only when asked, pinning the rules, the model, the findings limit, reviewing a bot's pushes, resolving earlier findings, and the reusable workflow. We don't recommend using anything less than Opus ([list of models](https://platform.claude.com/docs/en/models/overview)). |
 | [Dependabot pull requests](docs/dependabot.md) | Why they're skipped by default, and how to review them. |
 | [Findings record](docs/findings.md) | The `findings.json` artifact each review uploads for other tools, its schema, and the markers on the comments. |
 | [Metrics in Datadog](docs/metrics.md) | What each run sends to Datadog, and how it's tagged. |

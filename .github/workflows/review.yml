@@ -22,7 +22,10 @@ on:
     # Defaults match action.yml's: keep them in step.
     inputs:
       model:
-        description: The model that reviews. A single model ID.
+        description: >-
+          The model that reviews. A single model ID, from
+          https://platform.claude.com/docs/en/models/overview. Nothing less than Opus is
+          recommended.
         type: string
         required: false
         default: claude-opus-5-5

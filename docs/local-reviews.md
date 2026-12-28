@@ -64,7 +64,10 @@ It runs the same review in a container, through `docker-compose.yml`:
   `git` refuses `--no-index` and paths outside the repository, which would let `git diff` print
   any file. `gh` and `gh-read` refuse a `--jq` program that reads the environment.
 - **It uses the same default model as CI**, read from [`action.yml`](../action.yml), or the model in
-  `CLAUDE_REVIEW_MODEL` if you set it in your environment. It limits the findings as CI does
+  `CLAUDE_REVIEW_MODEL` if you set it in your environment, to a model ID from
+  [Anthropic's list of models](https://platform.claude.com/docs/en/models/overview). As in CI, we
+  [don't recommend using anything less than Opus](configuration.md#choosing-the-model), and the
+  script warns if you do. It limits the findings as CI does
   without `max-findings`, or to `CLAUDE_REVIEW_MAX_FINDINGS` if you set it. Your own Claude Code settings,
   `CLAUDE.md` and plugins aren't in the container, so they don't change the review.
 - **What it leaves out**: earlier review threads, hiding summaries and labels, which only apply

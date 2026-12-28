@@ -163,6 +163,12 @@ fi
 # CLAUDE_REVIEW_MODEL if set, else the action's default, as in CI.
 CLAUDE_MODEL=${CLAUDE_REVIEW_MODEL:-$(awk '/^  model:/ { m = 1 } m && /^    default:/ { print $2; exit }' "$here/../action.yml")}
 [ -n "$CLAUDE_MODEL" ] || die "couldn't read the default model from action.yml"
+# Warn about the same models as action.yml does.
+case $(tr '[:upper:]' '[:lower:]' <<< "$CLAUDE_MODEL") in
+  *sonnet* | *haiku*)
+    warn "$CLAUDE_MODEL is a model below Opus, which may not follow all the review rules, so findings may be missing. Unset CLAUDE_REVIEW_MODEL to use the default"
+    ;;
+esac
 
 # CLAUDE_REVIEW_MAX_FINDINGS if set, else the rules' default, as in CI without max-findings.
 MAX_FINDINGS=${CLAUDE_REVIEW_MAX_FINDINGS:-}

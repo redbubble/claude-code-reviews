@@ -31,7 +31,10 @@ inputs:
     required: false
     default: ''
   model:
-    description: The model that reviews. A single model ID.
+    description: >-
+      The model that reviews. A single model ID, from
+      https://platform.claude.com/docs/en/models/overview. Nothing less than Opus is
+      recommended.
     required: false
     default: claude-opus-5-5
   max-findings:
