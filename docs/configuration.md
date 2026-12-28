@@ -1,7 +1,7 @@
 # Configuring the workflow
 
 Each of these is a change to the workflows in [Usage](../README.md#usage), made through a pull request like any
-other workflow change. If a repository has both, set the same inputs in each.
+other workflow change. If a repository has both, set the same inputs and permissions in each.
 
 ## Asking for a review with the label
 
@@ -38,8 +38,8 @@ waits for it again and blocks the merge until the next push.
 Split the workflow before making the check required:
 
 1. In `claude-code-review.yml`, remove `labeled` from `types:`, and the job's `name:` and `if:`.
-2. Add `claude-code-review-requested.yml` from [Usage](../README.md#usage), with the same inputs under
-   `with:` as the first file, if it has any.
+2. Add `claude-code-review-requested.yml` from [Usage](../README.md#usage), with the first file's
+   `permissions:`, and its inputs under `with:` if it has any.
 
 The checks keep their names, so branch protection doesn't change.
 
@@ -158,9 +158,9 @@ allowed tools write files or push. But it can read its own environment and post 
 so a prompt injection in what it reviews (a PR description, a dependency's release notes, code
 from another repository) could leak the token while the job runs.
 
-To switch, change `contents: read` to `contents: write`. Keep `contents: read` if branch
-protection doesn't require resolved conversations, or if a leaked token's push access matters
-more to you than clicking *Resolve* on fixed threads.
+To switch, change `contents: read` to `contents: write`, in both workflows if the repository has
+both. Keep `contents: read` if branch protection doesn't require resolved conversations, or if a
+leaked token's push access matters more to you than clicking *Resolve* on fixed threads.
 
 ## The reusable workflow
 
