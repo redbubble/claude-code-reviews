@@ -116,6 +116,23 @@ expect "given the planted directory, git runs its config's command (the test can
   "$(run_git "${planted_dir[@]}")" ran
 expect "with docker-compose.yml's GIT_CONFIG_* settings, it doesn't" \
   "$(run_git "${planted_dir[@]}" "${compose_vars[@]}")" "didn't run"
+# Only core.fsmonitor matters to that: git doesn't check safe.bareRepository when it's given
+# GIT_DIR, and git ls-files runs no hooks. So check the value git uses for each setting, which
+# config_value reads from config_vars and config_count, and that git still lists the checkout.
+config_vars=("${compose_vars[@]}")
+config_count=$(printf '%s\n' "${config_vars[@]}" | sed -n 's/^GIT_CONFIG_COUNT=//p')
+for setting in safe.bareRepository=explicit core.fsmonitor=false core.hooksPath=/dev/null; do
+  if [ "$(config_value "${setting%%=*}")" = "${setting#*=}" ]; then
+    echo "ok: docker-compose.yml sets $setting"
+  else
+    echo "FAIL: docker-compose.yml doesn't set ${setting%%=*} to ${setting#*=} with GIT_CONFIG_*"
+    failed=1
+  fi
+done
+listed=$(cd "$workspace" && env GIT_DIR="$workspace/.git" GIT_WORK_TREE="$workspace" \
+  "${compose_vars[@]}" git ls-files 2>&1)
+expect "with docker-compose.yml's settings, git still lists the checkout" \
+  "$([ "$listed" = file ] && echo ran || echo "didn't run")" ran
 
 # Runs run-local.sh in directory $1 with a stub docker that prints the git directory it's given,
 # and stub credentials, so nothing leaves this machine.
