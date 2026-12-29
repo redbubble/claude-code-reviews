@@ -129,7 +129,7 @@
             "maxLength": 8000
           },
           "suggested_fix": {
-            "description": "What to change. Empty when there is no concrete fix.",
+            "description": "What to change, and anything to run to check it first, and where. Empty when there is no concrete fix and nothing to check.",
             "type": "string",
             "maxLength": 8000
           },

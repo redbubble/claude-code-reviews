@@ -515,6 +515,9 @@ runs:
             - `fixable` is true only when the fix stays within the lines named, is mechanical,
               and is low-risk: no design choice, no behaviour change beyond the fix, no other file.
             - `confidence`: how sure you are that it is a real problem.
+          - An automated fixer reads this record, not your comments, and it can't run anything. If
+            your comment says to try the change somewhere, or you can't tell from the code that it
+            will work everywhere it runs, say so in `suggested_fix` too: what to run, and where.
           - Say where each one is:
             - `location`: `inline` for an inline comment, `summary` for one under "Additional
               findings".
