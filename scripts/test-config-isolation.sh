@@ -14,8 +14,8 @@
 # this machine.
 #
 # Uses the claude on PATH, or $CLAUDE. To test the version the pinned claude-code-action installs
-# (in its src/entrypoints/run.ts or base-action/action.yml), run, for example:
-#   CLAUDE='npx -y @anthropic-ai/claude-code@2.1.322' scripts/test-config-isolation.sh
+# run:
+#   CLAUDE="npx -y @anthropic-ai/claude-code@$(scripts/claude-code-version.sh)" scripts/test-config-isolation.sh
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

@@ -3,7 +3,8 @@
 # open a pull request. Prints the review; changes nothing.
 #
 # Usage: run-local.sh [--rebuild] [--set-token] [base-ref]   (default base: origin's default branch)
-#   --rebuild    rebuild the image first, e.g. after changing the Dockerfile
+#   --rebuild    rebuild the image first, e.g. after changing the Dockerfile. It's rebuilt anyway
+#                when action.yml pins another claude-code-action, to run the Claude Code CI does
 #   --set-token  paste a token you already have from `claude setup-token`, and store it
 #
 # Needs Docker. Uses ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN from the environment if set;
@@ -143,7 +144,11 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-TARGET_REPO=$(git rev-parse --show-toplevel)
+# A branch can hold a directory shaped like a git directory, and git started in or below it would
+# take that as the repository, and its config with it. With this, git refuses instead.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.bareRepository GIT_CONFIG_VALUE_0=explicit
+TARGET_REPO=$(git rev-parse --show-toplevel) \
+  || die "can't find the repository to review: run this from its top folder"
 GIT_COMMON_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
 # Empty, or /worktrees/<name> in a worktree: where its git directory is inside GIT_COMMON_DIR.
 git_dir=$(git rev-parse --absolute-git-dir)
@@ -204,7 +209,18 @@ fi
 
 export TARGET_REPO GIT_COMMON_DIR GIT_DIR_SUFFIX GH_TOKEN CLAUDE_MODEL MAX_FINDINGS REVIEW_REPO RULES_DIR RULES_VERSION
 export REVIEW_BASE="${1:-}"
-[ "$rebuild" = no ] || "${compose[@]}" build --pull
+
+# The image holds the Claude Code version CI runs, and is labelled with the claude-code-action
+# commit that version came from. No image, or one from before the label, counts as another commit.
+CLAUDE_CODE_ACTION_SHA=$("$here/claude-code-version.sh" --sha)
+export CLAUDE_CODE_ACTION_SHA
+image_sha=$(docker image inspect -f '{{index .Config.Labels "claude-code-action"}}' claude-code-review-local 2> /dev/null || true)
+if [ "$rebuild" = yes ] || [ "$image_sha" != "$CLAUDE_CODE_ACTION_SHA" ]; then
+  CLAUDE_CODE_VERSION=$("$here/claude-code-version.sh")
+  export CLAUDE_CODE_VERSION
+  warn "building the review image with Claude Code $CLAUDE_CODE_VERSION, as in CI"
+  "${compose[@]}" build --pull
+fi
 
 # Anthropic credential: an API key wins, then a token from the environment, then the stored one.
 if [ -n "${ANTHROPIC_API_KEY:-}" ]; then

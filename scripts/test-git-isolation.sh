@@ -1,8 +1,9 @@
 #!/bin/bash
 # Tests that git, as the review step in action.yml runs it, uses only the checkout's own git
-# directory, wherever Claude starts it. Every directory in the checkout is the pull request's, and
+# directory, wherever Claude starts it, and the same for local reviews. Every directory in the checkout is the pull request's, and
 # git takes one shaped like a git directory as the repository when it runs there, and runs what
-# its config names. Run it after changing the review step's env in action.yml.
+# its config names. Run it after changing the review step's env in action.yml, the environment in
+# docker-compose.yml, or how scripts/run-local.sh finds the repository.
 #
 # It makes a repository holding a directory shaped like a git directory, whose config sets
 # core.fsmonitor to a command that touches a marker file, then runs git ls-files from inside that
@@ -103,4 +104,68 @@ done
 # And git still lists the checkout's files from its top.
 listed=$(cd "$workspace" && env "${env_vars[@]}" GIT_CONFIG_GLOBAL=/dev/null git ls-files 2>&1)
 expect "with the review step's env, git still lists the checkout" "$([ "$listed" = file ] && echo ran || echo "didn't run")" ran
+
+# Local reviews: run-local.sh passes the git directory it finds to the container as GIT_DIR, so it
+# must never find planted/, and the container's git must run nothing even if it's given it.
+compose_vars=()
+while IFS= read -r line; do
+  compose_vars+=("$line")
+done < <(sed -nE 's/^      - (GIT_CONFIG_[A-Z0-9_]+=.*)$/\1/p' "$here/../docker-compose.yml")
+planted_dir=(GIT_DIR="$workspace/planted" GIT_WORK_TREE="$workspace")
+expect "given the planted directory, git runs its config's command (the test can see an attack)" \
+  "$(run_git "${planted_dir[@]}")" ran
+expect "with docker-compose.yml's GIT_CONFIG_* settings, it doesn't" \
+  "$(run_git "${planted_dir[@]}" "${compose_vars[@]}")" "didn't run"
+# Only core.fsmonitor matters to that: git doesn't check safe.bareRepository when it's given
+# GIT_DIR, and git ls-files runs no hooks. So check the value git uses for each setting, which
+# config_value reads from config_vars and config_count, and that git still lists the checkout.
+config_vars=("${compose_vars[@]}")
+config_count=$(printf '%s\n' "${config_vars[@]}" | sed -n 's/^GIT_CONFIG_COUNT=//p')
+for setting in safe.bareRepository=explicit core.fsmonitor=false core.hooksPath=/dev/null; do
+  if [ "$(config_value "${setting%%=*}")" = "${setting#*=}" ]; then
+    echo "ok: docker-compose.yml sets $setting"
+  else
+    echo "FAIL: docker-compose.yml doesn't set ${setting%%=*} to ${setting#*=} with GIT_CONFIG_*"
+    failed=1
+  fi
+done
+listed=$(cd "$workspace" && env GIT_DIR="$workspace/.git" GIT_WORK_TREE="$workspace" \
+  "${compose_vars[@]}" git ls-files 2>&1)
+expect "with docker-compose.yml's settings, git still lists the checkout" \
+  "$([ "$listed" = file ] && echo ran || echo "didn't run")" ran
+
+# Runs run-local.sh in directory $1 with a stub docker that prints the git directory it's given,
+# and stub credentials, so nothing leaves this machine.
+mkdir -p "$tmp/bin" "$tmp/rules"
+echo '# Rules (v0)' > "$tmp/rules/RULES.md"
+git -C "$tmp/rules" init -q
+git -C "$tmp/rules" add RULES.md
+git -C "$tmp/rules" -c user.name=test -c user.email=test@example.com commit -qm test
+sha=$("$here/claude-code-version.sh" --sha)
+cat > "$tmp/bin/docker" << EOF
+#!/bin/sh
+case "\$1" in image) echo $sha ;; *) echo "mounts \$GIT_COMMON_DIR and \$TARGET_REPO" ;; esac
+EOF
+printf '#!/bin/sh\nprintf 200\n' > "$tmp/bin/curl"
+chmod +x "$tmp/bin/docker" "$tmp/bin/curl"
+run_local() {
+  (cd "$1" && env -u GIT_DIR -u GIT_WORK_TREE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+    PATH="$tmp/bin:$PATH" ANTHROPIC_API_KEY=test GH_TOKEN=test ATLASSIAN_READ_TOKEN=test \
+    CLAUDE_REVIEW_RULES="$tmp/rules" "$here/run-local.sh" 2> "$tmp/run-local.err") || echo refused
+}
+expect_output() {
+  if [ "$2" = "$3" ]; then
+    echo "ok: $1"
+  else
+    echo "FAIL: $1: expected [$3], got [$2]"
+    sed 's/^/  run-local.sh: /' "$tmp/run-local.err"
+    failed=1
+  fi
+}
+mkdir -p "$workspace/folder"
+real=$(cd "$workspace" && pwd -P)
+expect_output "run-local.sh finds the repository from a folder in it" \
+  "$(run_local "$workspace/folder")" "mounts $real/.git and $real"
+expect_output "run-local.sh refuses to start in the planted directory" "$(run_local "$workspace/planted")" refused
+expect_output "run-local.sh refuses to start below it" "$(run_local "$workspace/planted/refs")" refused
 exit "$failed"

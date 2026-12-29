@@ -46,15 +46,22 @@ jobs:
 
       # With the Claude Code version the pinned claude-code-action installs, so an update of that
       # action is tested with the version it brings.
-      - name: Configuration isolation
+      - name: Install Claude Code
+        id: claude
         if: ${{ !cancelled() }}
         run: |
-          sha=$(grep -oE 'anthropics/claude-code-action@[0-9a-f]{40}' action.yml | cut -d@ -f2)
-          version=$(curl -fsSL --retry 3 "https://raw.githubusercontent.com/anthropics/claude-code-action/$sha/src/entrypoints/run.ts" \
-            | sed -nE 's/^ *const claudeCodeVersion = "([0-9]+\.[0-9]+\.[0-9]+)";$/\1/p')
-          if [ -z "$version" ]; then
-            echo "::error::Can't find the Claude Code version claude-code-action@$sha installs. Has its run.ts changed?"
-            exit 1
-          fi
+          version=$(scripts/claude-code-version.sh)
           npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund "@anthropic-ai/claude-code@$version"
-          CLAUDE="$RUNNER_TEMP/claude/node_modules/.bin/claude" scripts/test-config-isolation.sh
+          echo "path=$RUNNER_TEMP/claude/node_modules/.bin/claude" >> "$GITHUB_OUTPUT"
+
+      - name: Configuration isolation
+        if: ${{ !cancelled() && steps.claude.outcome == 'success' }}
+        env:
+          CLAUDE: ${{ steps.claude.outputs.path }}
+        run: scripts/test-config-isolation.sh
+
+      - name: Git credentials
+        if: ${{ !cancelled() && steps.claude.outcome == 'success' }}
+        env:
+          CLAUDE: ${{ steps.claude.outputs.path }}
+        run: python3 scripts/test-git-credentials.py
