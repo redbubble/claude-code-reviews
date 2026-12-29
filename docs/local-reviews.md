@@ -34,7 +34,8 @@ You need:
 - **The `gh` CLI, logged in** (`gh auth login`). It's optional, but without it the review can't
   read the pull request, if there is one, or other repositories the change refers to.
 
-Then run it from anywhere inside the repository you want reviewed:
+Then run it from anywhere inside the repository you want reviewed (it refuses in a folder that
+looks like a git directory itself, which a branch could use to run commands):
 
 ```sh
 ~/src/claude-code-reviews/scripts/run-local.sh                  # against origin's default branch
@@ -42,11 +43,13 @@ Then run it from anywhere inside the repository you want reviewed:
 ```
 
 The first run builds the container image, which takes a minute or two. After that it's reused.
-Run `scripts/run-local.sh --rebuild` after changing the `Dockerfile`.
+Run `scripts/run-local.sh --rebuild` after changing the `Dockerfile`. The script also rebuilds it
+by itself when `action.yml` pins another claude-code-action, so the image has the Claude Code
+version CI runs. That needs access to GitHub and npm.
 
 It runs the same review in a container, through `docker-compose.yml`:
 
-- **The image has only the tools**: Node, Claude Code (pinned in the `Dockerfile`), git, gh, jq
+- **The image has only the tools**: Node, Claude Code (the version CI runs), git, gh, jq
   and ripgrep.
 - **The rules and helpers are mounted read-only** from your clones, along with
   `scripts/review-in-docker.sh`, which starts Claude inside the container. Editing them needs no
@@ -55,7 +58,8 @@ It runs the same review in a container, through `docker-compose.yml`:
   read-only git and gh commands. Your token can usually write, so `gh-read` refuses anything but
   GET requests, and `git` in the container (`scripts/git-in-docker.sh`) refuses `--output`, which
   would let `git diff`, `log` or `show` write files. Git also ignores any global config, so a
-  written one couldn't make it run a command anyway.
+  written one couldn't make it run a command anyway, and the repository's own config can't make it
+  run an fsmonitor or hook.
 - **Nothing in the repository under review configures Claude.** A branch is untrusted, so Claude
   runs with `--restricted`, which ignores the repository's `.claude/` settings (hooks, permission
   rules, environment, helper commands), and `--strict-mcp-config`, which ignores its `.mcp.json`.

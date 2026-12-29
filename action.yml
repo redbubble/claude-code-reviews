@@ -10,7 +10,8 @@ author: Articore
 # with its version alongside: a moved tag can't change the code they run with, and a consumer that
 # pins this action pins them too. Dependabot proposes updates (.github/dependabot.yml). Before
 # merging one for claude-code-action, check the tools tag mode adds against --disallowedTools
-# below, and run scripts/test-config-isolation.sh with the Claude Code version it installs. Check
+# below, and run scripts/test-config-isolation.sh and scripts/test-git-credentials.py with the Claude
+# Code version it installs, as the Script tests workflow does. Check
 # too that it still returns structured_output, and fails the step when there is none (see the
 # review step), and that it still writes safe.bareRepository=explicit to the global git config
 # (session-guard.ts). Before merging one for claude-code-action or actions/checkout, check where
@@ -542,7 +543,7 @@ runs:
           --strict-mcp-config
           --permission-mode default
           --allowedTools 'Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh-review-threads:*),Bash(gh-read:*),Bash(atlassian-read:*),Bash(git ls-files:*)'
-          --disallowedTools 'Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git rm:*),Bash(*git-push.sh:*),Read(//proc/**),Read(/${{ github.workspace }}/.git/**),Read(/${{ runner.temp }}/**)'
+          --disallowedTools 'Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git rm:*),Bash(*git-push.sh:*),Bash(git config:*),Bash(git remote:*),Bash(git ls-remote:*),Read(//proc/**),Read(/${{ github.workspace }}/.git/**),Read(/${{ runner.temp }}/**)'
           ${{ steps.findings-schema.outputs.schema != '' && format('--json-schema ''{0}''', steps.findings-schema.outputs.schema) || '' }}
 
     # The app-token step's tokens, which nothing after the review uses. Also when an earlier step

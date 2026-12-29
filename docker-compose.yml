@@ -4,7 +4,13 @@ name: claude-code-review-local
 
 services:
   review:
-    build: .
+    build:
+      context: .
+      args:
+        - CLAUDE_CODE_VERSION
+      # run-local.sh rebuilds the image when this isn't the claude-code-action action.yml pins.
+      labels:
+        claude-code-action: ${CLAUDE_CODE_ACTION_SHA:?run scripts/run-local.sh}
     image: claude-code-review-local
     environment:
       # Passed through from the host's environment, never written here.
@@ -26,6 +32,16 @@ services:
       - GIT_WORK_TREE=/workspace
       # Only the system config (safe.directory) and the repository's own, both read-only.
       - GIT_CONFIG_GLOBAL=/dev/null
+      # The repository's own config can name commands git runs, with the engineer's tokens in
+      # their environment. As in action.yml's review step, these win over it.
+      # scripts/test-git-isolation.sh checks them.
+      - GIT_CONFIG_COUNT=3
+      - GIT_CONFIG_KEY_0=safe.bareRepository
+      - GIT_CONFIG_VALUE_0=explicit
+      - GIT_CONFIG_KEY_1=core.fsmonitor
+      - GIT_CONFIG_VALUE_1=false
+      - GIT_CONFIG_KEY_2=core.hooksPath
+      - GIT_CONFIG_VALUE_2=/dev/null
     volumes:
       # The repository under review, and its main git directory (the same folder's .git, unless
       # it's a worktree), read-only.

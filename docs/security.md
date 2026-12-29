@@ -124,9 +124,12 @@
   `origin`'s URL in `.git/config` (`src/github/operations/git-config.ts`). So `action.yml`
   denies `Read` in the checkout's `.git/` and in the runner's temp directory. That directory also
   holds claude-code-action's token files and the files earlier steps wrote their outputs to, such
-  as the Atlassian token. None of Claude's git commands reach the network, so it can't use the
-  credentials through git either. Before merging a claude-code-action or checkout update, check
-  where they put credentials, and deny `Read` there.
+  as the Atlassian token. A `Read` deny doesn't stop git reading its own config,
+  though, and Claude Code runs some read-only commands that `--allowedTools` doesn't name, such as
+  `git remote -v` and `git config --get`, which print these credentials. So `action.yml` also
+  denies `git config`, `git remote` and `git ls-remote`. `scripts/test-git-credentials.py` checks
+  that with fake credentials: run it after changing `claude_args`. Before merging a
+  claude-code-action or checkout update, check where they put credentials, and deny `Read` there.
 - **git ignores directories in the pull request that look like a git directory.** Every directory
   in the checkout is the pull request's, and git takes one holding `HEAD`, `objects/`, `refs/` and
   a `config` as the repository when it runs there. That `config` can name commands git runs, such
@@ -142,6 +145,11 @@
     `safe.bareRepository=explicit`, `core.fsmonitor=false` and `core.hooksPath=/dev/null` with
     `GIT_CONFIG_*`, which win over any repository config. `scripts/test-git-isolation.sh` checks
     them with git alone: run it after changing that step's `env`.
+
+  Local reviews need the same, as the container holds the engineer's own tokens. `run-local.sh`
+  finds the repository with `safe.bareRepository=explicit`, so it refuses to start in or below
+  such a directory, and `docker-compose.yml` passes the same three `GIT_CONFIG_*` settings to the
+  container's git. The same test checks both.
 - **A skip or review only passes the commit it looked at.** The check is reported on the commit
   the pull request event names, but the action reads the pull request from GitHub when it runs,
   and a re-run replays an old event. So if the PR's head is no longer that commit, the job fails:

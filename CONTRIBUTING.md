@@ -25,7 +25,9 @@
 | `scripts/findings-ajv/` | Compiles the model's schema with Ajv in strict mode, as the Claude Code CLI does, on an Ajv pinned by its lockfile. Run by the Findings schema workflow. |
 | `scripts/test-findings.sh`, `scripts/findings-fixtures/` | Tests the `findings-*.jq` scripts, with only `jq`. Run by the Findings schema workflow. |
 | `scripts/validate-findings.py`, `scripts/findings-requirements.txt` | Validates a findings record, on pinned versions. Used by the action and by `.github/workflows/findings-schema.yml`. |
-| `scripts/test-git-isolation.sh` | Tests that git in the review step only uses the checkout's git directory, so a directory in the pull request shaped like one can't make git run its config's commands. Needs git only. |
+| `scripts/test-git-isolation.sh` | Tests that git in the review step only uses the checkout's git directory, so a directory in the pull request shaped like one can't make git run its config's commands, and the same for local reviews. Needs git only. |
+| `scripts/test-git-credentials.py` | Tests that Claude Code, with the tool flags in `action.yml`, can't print the credentials in git's config. Needs Claude Code and git, but no login or network. |
+| `scripts/claude-code-version.sh` | Prints the Claude Code version the pinned claude-code-action installs, for local reviews and the tests. |
 | `scripts/test-scope.sh` | Tests which draft and Dependabot pull requests the action reviews and skips, by running the scope step from `action.yml` with a stub `gh`. Needs `jq` and `awk` only. |
 | `scripts/app-token.py` | Gets the review's read-only tokens from its GitHub App, with a login signed by AWS KMS, and revokes them after the review. |
 | `scripts/test-app-token.py` | Tests `scripts/app-token.py` with stubs for GitHub and AWS. Needs Python and `openssl` only. |
@@ -55,11 +57,13 @@
   `scripts/test-scope.sh`, and add a case for anything new it skips or reviews.
 - After changing `scripts/app-token.py`, run `scripts/test-app-token.py`.
 - After changing the metrics step in `action.yml`, run `scripts/test-metrics.sh`.
-- After changing the review step's `env` in `action.yml`, run `scripts/test-git-isolation.sh`.
-- After changing `claude_args` in `action.yml`, run `scripts/test-config-isolation.sh`, with the
-  Claude Code version the action installs (the script says how).
-- The Script tests workflow runs these six scripts on every pull request, and `master` requires it
-  to pass. It tests configuration isolation with the Claude Code version the pinned
+- After changing the review step's `env` in `action.yml`, the environment in `docker-compose.yml`, or
+  how `scripts/run-local.sh` finds the repository, run `scripts/test-git-isolation.sh`.
+- After changing `claude_args` in `action.yml`, run `scripts/test-config-isolation.sh` and
+  `scripts/test-git-credentials.py`, with the Claude Code version the action installs:
+  `CLAUDE="npx -y @anthropic-ai/claude-code@$(scripts/claude-code-version.sh)"`.
+- The Script tests workflow runs these seven scripts on every pull request, and `master` requires it
+  to pass. It tests configuration isolation and git credentials with the Claude Code version the pinned
   claude-code-action installs, so it covers an update of that action too.
 - The findings record is a contract other services read. A change that breaks a reader of
   version 1 (a field removed or renamed, a narrower type, a new enum value) needs a new

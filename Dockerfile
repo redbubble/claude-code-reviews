@@ -3,7 +3,8 @@
 # claude-code-reviews-rules (see docker-compose.yml), so editing them needs no rebuild.
 FROM node:24.22.0-bookworm-slim
 
-ARG CLAUDE_CODE_VERSION=2.1.304
+# The version CI's claude-code-action installs: scripts/run-local.sh passes it.
+ARG CLAUDE_CODE_VERSION
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl git jq ripgrep \
@@ -15,7 +16,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends gh \
   && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force
+RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION:?run scripts/run-local.sh}" && npm cache clean --force
 
 # The repository under review is mounted read-only and owned by another user: let git read it, and
 # don't let it try to refresh the index.
