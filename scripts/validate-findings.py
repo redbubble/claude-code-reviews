@@ -1,10 +1,11 @@
-"""Validates a findings.json against schemas/findings.v1.schema.json.
+"""Validates a findings.json against schemas/findings.v2.schema.json.
 
 Usage: python3 -I validate-findings.py SCHEMA FILE
 
 Exits 0 when FILE is valid, 1 with the reasons on stdout when it isn't. Beyond the schema, it
 checks what JSON Schema can't say: that finding IDs are unique, that each finding's lines are
-in order, that an inline finding names its lines, and that each finding's head_sha is the
+in order, that an inline finding names its lines, that one with no file is in the summary with
+no lines and side new, and that each finding's head_sha is the
 record's. Needs the packages in findings-requirements.txt.
 """
 
@@ -38,6 +39,9 @@ def problems(schema, data):
             yield f"findings/{i}/lines: starts at {lines[0]}, after it ends at {lines[1]}"
         if finding.get("location") == "inline" and "lines" in finding and lines is None:
             yield f"findings/{i}/lines: an inline finding names its lines"
+        if "file" in finding and finding["file"] is None and (
+                finding.get("location"), finding.get("side"), lines) != ("summary", "new", None):
+            yield f"findings/{i}/file: a finding with no file is in the summary, with side new and no lines"
         if (isinstance(head_sha, str) and isinstance(finding.get("head_sha"), str)
                 and finding["head_sha"] != head_sha):
             yield f"findings/{i}/head_sha: isn't the record's head_sha"

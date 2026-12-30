@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/redbubble/claude-code-reviews/schemas/findings.v1.schema.json",
-  "title": "Claude code review findings, version 1",
+  "$id": "https://github.com/redbubble/claude-code-reviews/schemas/findings.v2.schema.json",
+  "title": "Claude code review findings, version 2",
   "description": "The new findings one Claude Code review run posted on a pull request. Uploaded as the claude-review-findings workflow artifact. repo, pr, head_sha, base_sha, review_run_id and the head_sha of each finding come from the GitHub context, never from the model.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "repo", "pr", "head_sha", "base_sha", "review_run_id", "summary", "findings"],
   "properties": {
     "schema_version": {
-      "const": 1
+      "const": 2
     },
     "repo": {
       "description": "The repository, as owner/name.",
@@ -41,7 +41,7 @@
       "maxLength": 2000
     },
     "findings": {
-      "description": "Every new finding posted this run, inline or in the summary, that names a file in this repository. Empty for a review with none.",
+      "description": "Every new finding posted this run, inline or in the summary, that names a file in this repository or is about the description of the pull request. Empty for a review with none.",
       "type": "array",
       "maxItems": 1000,
       "items": {
@@ -94,18 +94,23 @@
             "enum": ["inline", "summary"]
           },
           "file": {
-            "description": "Path of the file, relative to the repository root: no leading slash, no .. segment, no backslash.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1024,
-            "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\\\x00-\\x1f]+$"
+            "description": "Path of the file, relative to the repository root: no leading slash, no .. segment, no backslash. null only for a finding about the description of the pull request, which is always in the summary, with null lines and side new.",
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\\\x00-\\x1f]+$"
+              }
+            ]
           },
           "side": {
             "description": "Which version of the file lines counts in: new is head_sha, old is base_sha, for a finding on removed lines or a deleted file.",
             "enum": ["new", "old"]
           },
           "lines": {
-            "description": "The first and last line of the finding, in the version of the file that side names. null for a finding about the whole file, which is always in the summary.",
+            "description": "The first and last line of the finding, in the version of the file that side names. null for a finding about the whole file, which is always in the summary, or about the description.",
             "anyOf": [
               { "type": "null" },
               {

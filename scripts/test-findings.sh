@@ -63,6 +63,9 @@ check "summary markers: a second pass changes nothing" "$got" "$again"
 got=$(comment "$body" | jq -r --slurpfile rec "$repo/schemas/examples/valid-clean-review.json" --arg sha "$sha" \
   -f "$here/findings-summary-markers.jq")
 check "summary markers: none for a record without summary findings" "$body" "$got"
+got=$(comment "$body" | jq -r --slurpfile rec "$repo/schemas/examples/valid-description-finding.json" --arg sha "$sha" \
+  -f "$here/findings-summary-markers.jq")
+check "summary markers: none for a finding about the description" "$body" "$got"
 
 # findings-reconcile.jq: the record's inline findings are F1 to F4.
 reconcile() { jq -nc '$ARGS.positional' --args "$@" | jq -c --slurpfile rec "$rec" -f "$here/findings-reconcile.jq"; }

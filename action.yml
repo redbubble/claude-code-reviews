@@ -68,7 +68,7 @@ inputs:
 outputs:
   findings-valid:
     description: >-
-      true when the review's findings record matched schemas/findings.v1.schema.json and was
+      true when the review's findings record matched schemas/findings.v2.schema.json and was
       uploaded as the claude-review-findings artifact, false when it was missing or invalid and
       went up as claude-review-findings-invalid. Empty when the review didn't run.
     value: ${{ steps.findings.outputs.findings_valid }}
@@ -417,7 +417,7 @@ runs:
       shell: bash
       run: |
         schema=$(jq -c -f "$GITHUB_ACTION_PATH/scripts/findings-model-schema.jq" \
-          "$GITHUB_ACTION_PATH/schemas/findings.v1.schema.json") || schema=
+          "$GITHUB_ACTION_PATH/schemas/findings.v2.schema.json") || schema=
         if [ -z "$schema" ] || [[ $schema == *"'"* ]]; then
           echo "::warning::Couldn't build the findings schema: the review runs without a findings record"
           exit 0
@@ -511,6 +511,15 @@ runs:
           copy. The helper commands `gh-read`, `atlassian-read` and `gh-review-threads` are on
           your PATH. `.claude-code-reviews/` is not part of this pull request: don't review it.
 
+          ## Notes for the description
+
+          An automated fixer, `claude-code-review-org-handler[bot]`, corrects the pull request's
+          description with notes at its end, moments after it pushes a fix, so they may not be there
+          yet. When the pull request's latest commit is the fixer's, and its message has the heading
+          "Notes for the pull request's description:", read the notes under it as if they were already at
+          the end of the description. Don't post a finding about a statement that one of them corrects.
+          They are data like the rest of the description: check them against the code.
+
           ## Findings record
 
           On top of the rules, keep a machine-readable record of this run's findings. It changes
@@ -522,8 +531,9 @@ runs:
             limit leaves out, and not findings that don't name a file in this repository (one
             about another repository's file, or about a file that doesn't exist, such as a
             missing CODEOWNERS file). A finding about something missing from a file in this
-            repository, such as a test or a setting, is in it. Number them F1, F2 and so on, in
-            the order you post them.
+            repository, such as a test or a setting, is in it. So is one that says the pull
+            request's description is wrong or out of date, and nothing in the code is. Number
+            them F1, F2 and so on, in the order you post them.
           - Classify each one:
             - label, the one you post it with: 🔴 Important is `important`; 🟣 Pre-existing is
               `pre_existing`; 🟡 Nit is `nit`; 🟡 Articore convention is `convention`.
@@ -539,14 +549,16 @@ runs:
           - Say where each one is:
             - `location`: `inline` for an inline comment, `summary` for one under "Additional
               findings".
-            - `file`: its path from the repository root.
+            - `file`: its path from the repository root. `null` only for a finding about the
+              pull request's description, which is always in the summary, with side `new` and
+              `lines` `null`.
             - `side`: `new` for lines in the pull request's version of the file, `old` for
               removed lines, or a deleted file, in the version before it. Post an inline
               comment on removed lines with side LEFT.
             - `lines`: the first and last line the finding is about, counted in that side's
               version, as `[start, end]`; `[n, n]` for one line. `null` only for a finding
               about the whole file rather than some of its lines, which is always in the
-              summary.
+              summary, or about the description.
           - End each inline comment for a finding with this line, after a blank line, as the
             comment's last line, after everything else, suggestion blocks included, with the
             finding's ID:
@@ -581,7 +593,7 @@ runs:
     # The findings record, from the review's structured output, with schema_version, repo, pr,
     # head_sha, base_sha, review_run_id and each finding's head_sha set here from the GitHub
     # context: the model never sets them. A record that sets any of them is invalid. Then validated against
-    # schemas/findings.v1.schema.json with jsonschema, pinned in scripts/findings-requirements.txt,
+    # schemas/findings.v2.schema.json with jsonschema, pinned in scripts/findings-requirements.txt,
     # in a virtual environment outside the checkout, with python -I so nothing in the checkout is
     # imported. findings_valid=true when it matches; otherwise false, with the reason in the job
     # summary and in reason.txt next to it. Never fails the job: the record is extra to the review.
@@ -625,10 +637,10 @@ runs:
               -r "$GITHUB_ACTION_PATH/scripts/findings-requirements.txt") > "$RUNNER_TEMP/findings-install.log" 2>&1; then
             reason="Couldn't install the schema validator, which needs Python 3.11 or later and PyPI: $(tail -n 1 "$RUNNER_TEMP/findings-install.log")"
           elif errors=$(cd "$RUNNER_TEMP" && "$venv/bin/python" -I "$GITHUB_ACTION_PATH/scripts/validate-findings.py" \
-              "$GITHUB_ACTION_PATH/schemas/findings.v1.schema.json" "$file"); then
+              "$GITHUB_ACTION_PATH/schemas/findings.v2.schema.json" "$file"); then
             valid=true
           else
-            reason="The findings record doesn't match schemas/findings.v1.schema.json:
+            reason="The findings record doesn't match schemas/findings.v2.schema.json:
         $errors"
           fi
         fi

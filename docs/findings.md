@@ -21,10 +21,10 @@ take the newest.
 
 ## The contract
 
-The contract is [`schemas/findings.v1.schema.json`](../schemas/findings.v1.schema.json) (JSON
+The contract is [`schemas/findings.v2.schema.json`](../schemas/findings.v2.schema.json) (JSON
 Schema draft 2020-12), with [examples](../schemas/examples/). In short:
 
-- `schema_version` (`1`), `repo` (`owner/name`), `pr`, `head_sha` (the pull request's head
+- `schema_version` (`2`), `repo` (`owner/name`), `pr`, `head_sha` (the pull request's head
   commit, read from GitHub when the run starts, so a re-run has the current one), `base_sha`
   (the merge base of the base branch and `head_sha`, the old side of the diff) and
   `review_run_id` (`github.run_id`). These come from the GitHub context, never from the model.
@@ -33,19 +33,24 @@ Schema draft 2020-12), with [examples](../schemas/examples/). In short:
   in posting order. Empty for a review with none. Earlier runs' findings, those the findings
   limit left out, and findings that don't name a file in this repository (about another
   repository's file, or about a file that doesn't exist) aren't in it. A finding about something
-  missing from a file in this repository is. Each has:
+  missing from a file in this repository is, and so is one about the pull request's description. Each has:
   - `id` (`F1`, `F2`, … unique within the run) and `head_sha`, the record's, repeated so each
     finding stands on its own. It comes from the GitHub context too.
   - `label` (`important`, `pre_existing`, `nit`, `convention`), `category` (`security`, `bug`,
     `performance`, `reliability`, `maintainability`, `style`, `docs`, `tests`), `fixable` (true
     only for a local, mechanical, low-risk fix) and `confidence` (`high`, `medium`, `low`).
   - `location`: `inline` for an inline comment, `summary` for one under "Additional findings".
-  - `file`, relative to the repository root, with no leading `/`, `..` segment or backslash.
+  - `file`, relative to the repository root, with no leading `/`, `..` segment or backslash. `null`
+    for a finding about the pull request's description: it's always in the summary, with `side`
+    `new` and `lines` `null`.
   - `side`: `new` when `lines` count in the `head_sha` version of the file, `old` when they
     count in the `base_sha` version: a finding on removed lines, or on a deleted file.
   - `lines`: `[start, end]`, or `null` for a finding about the whole file. GitHub can't take an
     inline comment on a whole file, so those are always in the summary.
   - `title`, `rationale` and `suggested_fix`. Every string has a maximum length in the schema.
+
+Version 2 only differs from version 1 in that `file` can be `null`. Reviews from before it left
+findings about the description out.
 
 `label` is the label the finding is posted with, so the record and the comment always agree:
 🔴 Important is `important`, 🟣 Pre-existing is `pre_existing`, 🟡 Nit is `nit` and 🟡 Articore
@@ -70,7 +75,8 @@ with no inline finding, and counts both in the [metrics](metrics.md).
 A finding in the summary has its marker at the end of the run's summary comment, added after
 validation. It can't be resolved as a review thread can, and the next run's summary hides this
 one, so a tool that asks whether a pull request has open findings has to treat these apart from
-inline ones, from the record of the latest run, say.
+inline ones, from the record of the latest run, say. A finding about the description has no marker,
+only its entry in the record: every review reads the description again.
 
 When the record is missing or invalid, no markers are added, and placeholders stay as they are.
 Read the markers through the API: GitHub doesn't show them. Only trust a marker in a comment from
@@ -83,7 +89,8 @@ The review returns `summary` and `findings` as claude-code-action's structured
 output (`--json-schema`, with the part of the schema the model fills). Claude still can't write
 files. A step after the review adds the GitHub context fields with `jq` and validates the result
 with [`scripts/validate-findings.py`](../scripts/validate-findings.py), which also checks that IDs are
-unique, that `lines` are in order, that an inline finding has lines, and that each finding's
+unique, that `lines` are in order, that an inline finding has lines, that one with no file is in the
+summary, and that each finding's
 `head_sha` is the record's. It runs on the pinned versions in
 [`scripts/findings-requirements.txt`](../scripts/findings-requirements.txt), and needs Python 3.11 or
 later on the runner. The [Findings schema](../.github/workflows/findings-schema.yml) workflow checks

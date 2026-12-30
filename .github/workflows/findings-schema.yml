@@ -42,7 +42,7 @@ jobs:
 
       - name: Validate the examples
         run: |
-          schema=schemas/findings.v1.schema.json
+          schema=schemas/findings.v2.schema.json
           failed=0
           for f in schemas/examples/*.json; do
             case $(basename "$f") in
@@ -66,7 +66,7 @@ jobs:
 
       - name: Check the schema the model fills
         run: |
-          jq -c -f scripts/findings-model-schema.jq schemas/findings.v1.schema.json > "$RUNNER_TEMP/model.json"
+          jq -c -f scripts/findings-model-schema.jq schemas/findings.v2.schema.json > "$RUNNER_TEMP/model.json"
           if grep -q "'" "$RUNNER_TEMP/model.json"; then
             echo "::error::The model's schema has a single quote, which would break claude_args in action.yml"
             exit 1
