@@ -45,7 +45,7 @@ The review itself isn't affected. The usual reasons:
 
 Every metric is tagged with `repo`, `model`, `trigger` (`auto`, `label` for a run from a label
 being added, or `rerun`) and `outcome`: `success`, `failure`, `cancelled`, `not_started` (an
-earlier step failed or the run was cancelled before the review started), `skipped_draft`,
+earlier step failed or the run was cancelled before the review started), `skipped_local_loop`, `skipped_draft`,
 `skipped_dependabot` or `skipped_adr`. Once the pull request has been read, they're also tagged
 with `author_type`, `bot` or `human`, for who opened it, and, for a bot, `bot` with its name
 without `[bot]`, such as `bot:dependabot`. A human's login isn't sent. Skipped runs send `runs`, `duration.total` and `billed_minutes` only. The time

@@ -210,6 +210,24 @@ runs:
           echo skip=draft >> "$GITHUB_OUTPUT"
           exit 0
         fi
+        # Someone runs the local loop of redbubble/claude-code-reviews-handler on this pull request,
+        # which reviews its own pushes. Fail rather than skip: a skip passes the check, and anyone
+        # who can add a label could merge unreviewed code. The loop takes the label off when it
+        # ends, and re-runs this. Read from GitHub now, as the re-run replays the event.
+        local_loop=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+          --jq '.labels[].name | select(startswith("local-loop:"))') || {
+          echo "::error::Couldn't read pull request #$PR's labels"
+          exit 1
+        }
+        if [ -n "$local_loop" ]; then
+          # Someone chose the label's name: only print one that ends in a login.
+          label=$(sed -n 1p <<<"$local_loop")
+          [[ $label =~ ^local-loop:[A-Za-z0-9_-]+$ ]] || label='local-loop:...'
+          echo "::error::Not reviewed: a local review loop is running on this pull request (label $label). This review runs again when it ends. If it was stopped without cleaning up, remove the label and re-run this job"
+          echo run=false >> "$GITHUB_OUTPUT"
+          echo skip=local_loop >> "$GITHUB_OUTPUT"
+          exit 1
+        fi
         # Whether someone asked for a Dependabot PR's review: a label was added, or a person,
         # not a bot, marked it ready for review. The sender is who caused the event, and a re-run
         # keeps it. Dependabot's own pushes stay skipped.

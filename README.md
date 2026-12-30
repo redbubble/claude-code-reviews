@@ -113,6 +113,10 @@ isn't mistaken for a review, the skip also posts one comment on the PR saying wh
 update that comment rather than adding another, and it stays after a review runs, as a record of
 the skip. A skipped draft gets no comment: it's reviewed once it's marked ready.
 
+While someone runs the [local loop](https://github.com/redbubble/claude-code-reviews-handler/blob/master/docs/local-loop.md)
+on a pull request, which its `local-loop:<username>` label shows, the check fails without a review. It runs again
+when the loop ends. If a loop was stopped without cleaning up, remove the label and re-run the job.
+
 Pull requests Dependabot opens aren't reviewed either, unless the repository sets
 `review-dependabot`, someone marks the PR ready for review after converting it to a draft, or
 someone adds the review label (see [Reviewing Dependabot pull requests](docs/dependabot.md)).
