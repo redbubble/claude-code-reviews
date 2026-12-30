@@ -24,7 +24,7 @@ fi
 # gh-review-threads' thread lookup: the thread's "<repo>#<pr> <first author> <first comment>".
 case "$*" in
   *"on PullRequestReviewThread"*)
-    echo "$STUB_THREAD"
+    [ "$STUB_THREAD" = show ] && echo "$*" || echo "$STUB_THREAD"
     exit 0
     ;;
   # gh-review-threads' labels: the PR's current ones, whether the repository has one, and whether
@@ -36,6 +36,7 @@ case "$*" in
   *"/labels/${STUB_MISSING:-none} --silent"*) exit 1 ;;
   *"/labels -f name=${STUB_CREATE_FAILS:-none} "*) exit 1 ;;
 esac
+[ -z "${STUB_LOG:-}" ] || echo "$*" >> "$STUB_LOG"
 echo "gh GH_HOST=${GH_HOST:-} :: $*"
 EOF
 chmod +x "$tmp/stub/gh"
@@ -231,6 +232,25 @@ says() {
   STUB_THREAD="redbubble/x#13 github-actions C1" refuses gh-review-threads resolve T1
   STUB_THREAD="redbubble/other#12 github-actions C1" refuses gh-review-threads resolve T1
   STUB_THREAD="redbubble/x#12 someone C1" refuses gh-review-threads resolve T1
+  # A local loop: the person's marked comments are the review's, and the bots' aren't.
+  export REVIEW_LOCAL_LOGIN=some-one
+  sent=$(STUB_THREAD=show gh-review-threads resolve T1 2>&1)
+  case "$sent" in
+    *'if .author.login == "some-one" and (.body | contains("<!-- claude-finding ")) then "claude"'*) passed=$((passed + 1)) ;;
+    *)
+      failed=$((failed + 1))
+      echo "FAIL: gh-review-threads doesn't look for the person's marked threads: $sent"
+      ;;
+  esac
+  STUB_THREAD="redbubble/x#12 claude C1" says no resolveReviewThread gh-review-threads resolve T1
+  STUB_THREAD="redbubble/x#12 claude C1" says yes "classifier: RESOLVED" gh-review-threads resolve T1
+  STUB_THREAD="redbubble/x#12 someone-else C1" refuses gh-review-threads resolve T1
+  says yes 'IN("github-actions", "claude") | not' gh-review-threads list 12
+  STUB_LOG="$tmp/calls" allows gh-review-threads hide-summaries 12
+  allows grep -qF '.author.login == "some-one" and (.body | contains("<!-- claude-local-review "))' "$tmp/calls"
+  REVIEW_LOCAL_LOGIN='x" or true' refuses gh-review-threads list 12
+  unset REVIEW_LOCAL_LOGIN
+  says no 'IN("github-actions"' gh-review-threads list 12
   REVIEW_PR='' refuses gh-review-threads list 12
   REVIEW_PR=12abc refuses gh-review-threads list 12
   unset GITHUB_REPOSITORY REVIEW_PR

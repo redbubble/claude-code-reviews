@@ -15,7 +15,9 @@
 # the run's event, so Claude can't choose another. A <pr-number> argument must match it, and
 # resolve and reply only act on threads on it whose first comment is by a Claude reviewer
 # (github-actions[bot] or claude[bot]). hide-summaries only hides those reviewers'
-# finished summaries. labels only adds or removes labels named claude-review:<name>, from the
+# finished summaries. With REVIEW_LOCAL_LOGIN, which only the local loop of
+# redbubble/claude-code-reviews-handler sets, the reviewer is that person instead: their threads and
+# summaries that carry the review's hidden markers count, and the bots' don't. labels only adds or removes labels named claude-review:<name>, from the
 # list in label_info. It also creates claude-review:nofix in the repository, for people to add to a
 # PR, but never adds it to one or removes it.
 set -eu
@@ -31,6 +33,14 @@ review_pr="${REVIEW_PR:-}"
 case "$review_pr" in
   '' | *[!0-9]*)
     echo "gh-review-threads: REVIEW_PR isn't set to the pull request under review" >&2
+    exit 2
+    ;;
+esac
+# A login goes into the jq programs below, so it can only hold what a GitHub login can.
+local_login="${REVIEW_LOCAL_LOGIN:-}"
+case "$local_login" in
+  *[!A-Za-z0-9_-]*)
+    echo "gh-review-threads: REVIEW_LOCAL_LOGIN isn't a GitHub login" >&2
     exit 2
     ;;
 esac
@@ -51,15 +61,18 @@ check_thread() {
       exit 2
       ;;
   esac
+  author='.author.login'
+  # A person's own comments aren't the review's: only one with a finding's marker is.
+  [ -z "$local_login" ] || author="if .author.login == \"$local_login\" and (.body | contains(\"<!-- claude-finding \")) then \"claude\" else \"someone-else\" end"
   thread=$(gh api graphql -f id="$1" -f query='
     query($id: ID!) {
       node(id: $id) {
         ... on PullRequestReviewThread {
           pullRequest { number repository { nameWithOwner } }
-          comments(first: 1) { nodes { id author { login } } }
+          comments(first: 1) { nodes { id author { login } body } }
         }
       }
-    }' --jq '.data.node | "\(.pullRequest.repository.nameWithOwner)#\(.pullRequest.number) \(.comments.nodes[0].author.login) \(.comments.nodes[0].id)"')
+    }' --jq '.data.node | "\(.pullRequest.repository.nameWithOwner)#\(.pullRequest.number) \(.comments.nodes[0] | '"$author"') \(.comments.nodes[0].id)"')
   first_comment="${thread##* }"
   case "$thread" in
     "$repo#$review_pr github-actions "* | "$repo#$review_pr claude "*) ;;
@@ -68,6 +81,15 @@ check_thread() {
       exit 1
       ;;
   esac
+}
+
+# Hides the first comment of the thread check_thread looked up. Sets result.
+hide_as_resolved() {
+  gh api graphql -f id="$first_comment" -f query='
+    mutation($id: ID!) {
+      minimizeComment(input: { subjectId: $id, classifier: RESOLVED }) { minimizedComment { isMinimized } }
+    }' --silent
+  result="{\"id\":\"$1\",\"isResolved\":false,\"firstCommentHiddenAsResolved\":true}"
 }
 
 # Fails unless the argument is the number of the pull request under review.
@@ -104,6 +126,9 @@ case "${1:-}" in
   list)
     [ $# -eq 2 ] || usage
     check_pr "$2"
+    # A local loop doesn't build on CI's reviews, so it isn't shown their threads.
+    threads='.data.repository.pullRequest.reviewThreads.nodes'
+    [ -z "$local_login" ] || threads="$threads | map(select(.comments.nodes[0].author.login | IN(\"github-actions\", \"claude\") | not))"
     gh api graphql -f owner="$owner" -f name="$name" -F number="$2" -f query='
       query($owner: String!, $name: String!, $number: Int!) {
         repository(owner: $owner, name: $name) {
@@ -117,14 +142,17 @@ case "${1:-}" in
             }
           }
         }
-      }' --jq '.data.repository.pullRequest.reviewThreads.nodes'
+      }' --jq "$threads"
     ;;
   resolve)
     [ $# -eq 2 ] || usage
     check_thread "$2"
     # Resolving needs contents: write, which docs/configuration.md makes opt-in. Without it, hide
-    # the thread's first comment as resolved instead; any other failure is reported as it is.
-    if ! result=$(gh api graphql -f id="$2" -f query='
+    # the thread's first comment as resolved instead; any other failure is reported as it is. A
+    # local loop's token could resolve it, but there too the handler does, once the checks pass.
+    if [ -n "$local_login" ]; then
+      hide_as_resolved "$2"
+    elif ! result=$(gh api graphql -f id="$2" -f query='
       mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id isResolved } } }' \
       --jq '.data.resolveReviewThread.thread' 2>&1); then
       case "$result" in
@@ -134,11 +162,7 @@ case "${1:-}" in
           exit 1
           ;;
       esac
-      gh api graphql -f id="$first_comment" -f query='
-        mutation($id: ID!) {
-          minimizeComment(input: { subjectId: $id, classifier: RESOLVED }) { minimizedComment { isMinimized } }
-        }' --silent
-      result="{\"id\":\"$2\",\"isResolved\":false,\"firstCommentHiddenAsResolved\":true}"
+      hide_as_resolved "$2"
     fi
     echo "$result"
     ;;
@@ -157,6 +181,8 @@ case "${1:-}" in
     check_pr "$2"
     # Only a finished summary has its "Rules applied:" line (the last line, or from rules v0.15 the
     # last line of a collapsed block), so this run's own summary, still in progress, is never hidden.
+    reviewer='(.author.login == "github-actions" or .author.login == "claude")'
+    [ -z "$local_login" ] || reviewer="(.author.login == \"$local_login\" and (.body | contains(\"<!-- claude-local-review \")))"
     ids=$(gh api graphql -f owner="$owner" -f name="$name" -F number="$2" -f query='
       query($owner: String!, $name: String!, $number: Int!) {
         repository(owner: $owner, name: $name) {
@@ -166,7 +192,7 @@ case "${1:-}" in
         }
       }' --jq '.data.repository.pullRequest.comments.nodes[]
         | select((.isMinimized | not)
-            and (.author.login == "github-actions" or .author.login == "claude")
+            and '"$reviewer"'
             and (.body | test("(^|\n)Rules applied: ")))
         | .id')
     count=0
