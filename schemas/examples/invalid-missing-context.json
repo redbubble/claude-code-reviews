@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "repo": "redbubble/example-service",
   "pr": 412,
   "summary": "No blocking findings.",
